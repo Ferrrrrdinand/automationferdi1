@@ -19,6 +19,9 @@ os.makedirs(EXPORT_DIR, exist_ok=True)
 
 BATCH_CACHE = {}
 
+# Webhook Apps Script resmi dari pengguna
+DEFAULT_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbznS-ya3TvKPVfYJsXKNEp8FtdR9MpxbjO7K-DqXoPTv9modtgxeeutgwd_PTFke5puFA/exec"
+
 HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -47,7 +50,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="flex items-center space-x-2">
         <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
           <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-          Auto-Detection & Multi-File Aktif
+          Terhubung ke Google Sheets
         </span>
       </div>
     </div>
@@ -74,7 +77,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Target Nama Sheet di Master</label>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Target Nama Sheet di Master Spreadsheet</label>
           <select id="sheetName" name="sheet_name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="Nov" selected>Nov (November)</option>
             <option value="Okt">Okt (Oktober)</option>
@@ -187,27 +190,25 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
         
         <p class="text-xs text-slate-500 leading-relaxed">
-          Masukkan Webhook URL dari Google Apps Script untuk langsung mengisikan data dan seluruh rumus ke Google Spreadsheet online Anda.
+          Data dan seluruh rumus akan otomatis ditulis langsung ke Google Spreadsheet online Anda.
         </p>
 
         <div class="space-y-3">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Webhook URL Google Apps Script:</label>
-            <input type="text" id="webhookUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
-            <p class="font-semibold text-slate-700">Cara dapatkan Webhook URL (1 Menit):</p>
-            <ol class="list-decimal pl-4 space-y-0.5">
-              <li>Di Google Spreadsheet Anda, klik <b>Extensions</b> &gt; <b>Apps Script</b>.</li>
-              <li>Salin kode di file <code>google_apps_script.js</code>, lalu klik <b>Deploy</b> &gt; <b>New Deployment</b> (Type: <i>Web App</i>, Who has access: <i>Anyone</i>).</li>
-              <li>Paste URL-nya ke kolom di atas.</li>
-            </ol>
+            <input type="text" id="webhookUrl" value="https://script.google.com/macros/s/AKfycbznS-ya3TvKPVfYJsXKNEp8FtdR9MpxbjO7K-DqXoPTv9modtgxeeutgwd_PTFke5puFA/exec" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 font-mono text-slate-600">
+            <span class="inline-flex items-center mt-1 text-[11px] text-emerald-600 font-medium">
+              <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              URL Resmi Apps Script Terpasang
+            </span>
           </div>
         </div>
 
         <div class="flex justify-end space-x-2 pt-2">
           <button id="btnCancelModal" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
-          <button id="btnExecuteSync" class="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow">Kirim Sekarang</button>
+          <button id="btnExecuteSync" class="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow flex items-center space-x-1.5">
+            <span id="btnSyncText">Kirim Sekarang</span>
+          </button>
         </div>
       </div>
     </div>
@@ -289,7 +290,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         document.getElementById('statItems').textContent = data.summary.total_items.toLocaleString();
         document.getElementById('statGross').textContent = 'Rp ' + data.summary.total_gross.toLocaleString();
         document.getElementById('statNet').textContent = 'Rp ' + data.summary.total_net.toLocaleString();
-        document.getElementById('btnDownload').href = data.download_url;
+        document.getElementById('btnDownload').href = data.download_param || data.download_url;
 
         const tbody = document.getElementById('previewTableBody');
         tbody.innerHTML = '';
@@ -340,8 +341,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
 
       const btn = document.getElementById('btnExecuteSync');
+      const btnText = document.getElementById('btnSyncText');
       btn.disabled = true;
-      btn.textContent = 'Mengirim...';
+      btnText.textContent = 'Sedang Mengirim ke Google Spreadsheet...';
 
       try {
         const resp = await fetch('/api/sync-google-sheets', {
@@ -350,22 +352,23 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           body: JSON.stringify({
             webhook_url: url,
             batch_id: window.currentProcessedData.batch_id,
-            sheet_name: window.currentProcessedData.sheet_name
+            sheet_name: window.currentProcessedData.sheet_name,
+            rows: window.currentProcessedData.rows
           })
         });
         const res = await resp.json();
         btn.disabled = false;
-        btn.textContent = 'Kirim Sekarang';
+        btnText.textContent = 'Kirim Sekarang';
 
         if (resp.ok && res.status === 'success') {
-          alert('Berhasil! Data dan rumus telah berhasil dikirim ke Google Spreadsheet Anda.');
+          alert('Berhasil! Seluruh data transaksi dan rumusnya sudah otomatis masuk ke Google Spreadsheet Anda!');
           syncModal.classList.add('hidden');
         } else {
           alert('Gagal mengirim ke Google Sheets: ' + (res.message || res.error || 'Unknown error'));
         }
       } catch (e) {
         btn.disabled = false;
-        btn.textContent = 'Kirim Sekarang';
+        btnText.textContent = 'Kirim Sekarang';
         alert('Error sinkronisasi: ' + e.message);
       }
     });
@@ -704,7 +707,6 @@ def execute_process_file():
             "rows": raw_rows_for_sync
         }
 
-        # Sediakan download_url baik via /api/download maupun query parameter /?download=
         return jsonify({
             "status": "success",
             "batch_id": batch_id,
@@ -724,20 +726,26 @@ def execute_process_file():
 
 def execute_sync():
     data = request.json or {}
-    webhook_url = data.get("webhook_url")
+    webhook_url = data.get("webhook_url") or DEFAULT_WEBHOOK_URL
     batch_id = data.get("batch_id")
     sheet_name = data.get("sheet_name", "Nov")
+    rows = data.get("rows")
 
-    if not webhook_url:
-        return jsonify({"error": "Webhook URL diperlukan"}), 400
+    # Validasi URL: jika user memasukkan link docs.google.com biasa atau kosong, gunakan DEFAULT_WEBHOOK_URL
+    if not webhook_url or "docs.google.com/spreadsheets" in webhook_url:
+        webhook_url = DEFAULT_WEBHOOK_URL
 
-    batch_data = BATCH_CACHE.get(batch_id)
-    if not batch_data:
-        return jsonify({"error": "Data batch tidak ditemukan atau sudah kadaluarsa"}), 404
+    if not rows and batch_id:
+        batch_data = BATCH_CACHE.get(batch_id)
+        if batch_data:
+            rows = batch_data.get("rows")
+
+    if not rows:
+        return jsonify({"error": "Data batch tidak ditemukan atau sudah kadaluarsa. Silakan proses ulang file."}), 400
 
     payload = json.dumps({
         "sheet_name": sheet_name,
-        "rows": batch_data["rows"]
+        "rows": rows
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -747,7 +755,7 @@ def execute_sync():
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=45) as resp:
             resp_body = resp.read().decode("utf-8")
             return jsonify({"status": "success", "message": "Data berhasil dikirim ke Google Spreadsheet", "google_response": resp_body})
     except Exception as e:
@@ -759,27 +767,29 @@ def execute_download(filename):
         return send_file(file_path, as_attachment=True, download_name=filename)
     return jsonify({"error": "File tidak ditemukan"}), 404
 
-# ROUTE UNIVERSAL: Menangani semua variasi path dari Vercel
 @app.route("/", methods=["GET", "POST"])
 @app.route("/api", methods=["GET", "POST"])
 @app.route("/api/index", methods=["GET", "POST"])
 @app.route("/api/index.py", methods=["GET", "POST"])
 @app.route("/api/process", methods=["GET", "POST"])
 @app.route("/process", methods=["GET", "POST"])
+@app.route("/api/sync-google-sheets", methods=["GET", "POST"])
+@app.route("/sync-google-sheets", methods=["GET", "POST"])
 def universal_handler():
-    # 1. Jika request adalah POST dengan file -> Proses file
     if request.method == "POST":
         if "file" in request.files or len(request.files) > 0:
             return execute_process_file()
-        elif request.is_json and "webhook_url" in (request.json or {}):
+        elif request.is_json:
             return execute_sync()
 
-    # 2. Jika request adalah download query parameter ?download=filename
     dl_name = request.args.get("download")
+    if not dl_name:
+        orig_uri = request.headers.get("x-matched-path") or request.headers.get("x-vercel-matched-path") or request.path
+        if "/download/" in orig_uri:
+            dl_name = orig_uri.split("/download/")[-1]
     if dl_name:
         return execute_download(dl_name)
 
-    # 3. Default: Tampilkan halaman HTML
     return render_template_string(HTML_TEMPLATE)
 
 @app.route("/api/download/<filename>")
@@ -790,6 +800,7 @@ def download_route(filename):
 @app.route("/api/sync-google-sheets", methods=["POST"])
 @app.route("/sync-google-sheets", methods=["POST"])
 def sync_route():
+    return execute_sync()
     return execute_sync()
 
 @app.errorhandler(404)
