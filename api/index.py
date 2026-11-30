@@ -11,7 +11,6 @@ from openpyxl.utils import get_column_letter
 
 app = Flask(__name__)
 
-# Direktori temporer yang aman untuk lingkungan Serverless / Vercel (/tmp)
 TEMP_BASE = tempfile.gettempdir()
 UPLOAD_DIR = os.path.join(TEMP_BASE, "wdf_uploads")
 EXPORT_DIR = os.path.join(TEMP_BASE, "wdf_exports")
@@ -20,7 +19,6 @@ os.makedirs(EXPORT_DIR, exist_ok=True)
 
 BATCH_CACHE = {}
 
-# HTML Template disematkan langsung agar tidak bergantung pada pembacaan file sistem serverless
 HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -364,11 +362,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </html>
 """
 
+# Daftarkan rute homepage untuk semua kemungkinan path di Vercel
 @app.route("/")
+@app.route("/api")
+@app.route("/api/index")
+@app.route("/api/index.py")
 def index():
     return render_template_string(HTML_TEMPLATE)
 
 @app.route("/api/process", methods=["POST"])
+@app.route("/process", methods=["POST"])
 def process_file():
     if "file" not in request.files:
         return jsonify({"error": "File tidak ditemukan dalam request"}), 400
@@ -642,6 +645,7 @@ def process_file():
         return jsonify({"error": str(e)}), 500
 
 @app.route("/api/download/<filename>")
+@app.route("/download/<filename>")
 def download_file(filename):
     file_path = os.path.join(EXPORT_DIR, filename)
     if os.path.exists(file_path):
@@ -649,6 +653,7 @@ def download_file(filename):
     return jsonify({"error": "File tidak ditemukan"}), 404
 
 @app.route("/api/sync-google-sheets", methods=["POST"])
+@app.route("/sync-google-sheets", methods=["POST"])
 def sync_google_sheets():
     data = request.json or {}
     webhook_url = data.get("webhook_url")
@@ -680,7 +685,13 @@ def sync_google_sheets():
     except Exception as e:
         return jsonify({"error": f"Gagal menghubungi Google Apps Script: {str(e)}"}), 500
 
-# Untuk kompatibilitas Vercel Serverless
+# Catch-all error handler untuk GET request agar tidak pernah 404
+@app.errorhandler(404)
+def handle_404(e):
+    if request.method == "GET" and not request.path.startswith("/api/download"):
+        return render_template_string(HTML_TEMPLATE)
+    return jsonify({"error": "Not found"}), 404
+
 handler = app
 
 if __name__ == "__main__":
