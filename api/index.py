@@ -24,10 +24,10 @@ BATCH_CACHE = {}
 # Webhook Apps Script resmi dari pengguna
 DEFAULT_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbznS-ya3TvKPVfYJsXKNEp8FtdR9MpxbjO7K-DqXoPTv9modtgxeeutgwd_PTFke5puFA/exec"
 
-FERNOVA_LOGO_DATA_URI = "data:image/png;base64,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"
+FERNOVA_LOGO_DATA_URI = "data:image/png;base64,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"
 
 HTML_TEMPLATE = """<!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -42,39 +42,46 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     .bg-fern-orange {
       background: linear-gradient(135deg, #FF7A00 0%, #FF5E36 50%, #EA580C 100%);
     }
-    .text-glow-blue {
-      text-shadow: 0 0 20px rgba(0, 210, 255, 0.4);
+    .border-glow-dark {
+      box-shadow: 0 0 35px -5px rgba(0, 82, 212, 0.2), 0 0 20px -5px rgba(255, 94, 54, 0.15);
     }
-    .border-fern-glow {
-      box-shadow: 0 0 25px -5px rgba(0, 82, 212, 0.15), 0 0 15px -5px rgba(255, 94, 54, 0.1);
-    }
+    /* Custom Scrollbar for Dark Theme */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #060A14; }
+    ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
   </style>
 </head>
-<body class="bg-[#F8FAFC] text-slate-800 min-h-screen">
+<body class="bg-[#060A14] text-slate-100 min-h-screen relative overflow-x-hidden">
+
+  <!-- Ambient Glow Effects (Electric Blue & Sunset Orange) -->
+  <div class="fixed top-0 right-0 w-[500px] h-[500px] bg-gradient-to-b from-[#0052D4]/15 to-transparent rounded-full blur-3xl pointer-events-none -z-10"></div>
+  <div class="fixed bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-t from-[#FF5E36]/10 to-transparent rounded-full blur-3xl pointer-events-none -z-10"></div>
+  <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-gradient-to-r from-blue-900/5 via-cyan-500/5 to-transparent rounded-full blur-3xl pointer-events-none -z-10"></div>
 
   <!-- Top Accent Bar: Electric Blue via Cyan to Fiery Orange -->
-  <div class="h-1.5 w-full bg-gradient-to-r from-[#0052D4] via-[#00D2FF] via-[#FFB703] to-[#FF5E36]"></div>
+  <div class="h-1 w-full bg-gradient-to-r from-[#0052D4] via-[#00D2FF] via-[#FFB703] to-[#FF5E36] shadow-sm"></div>
 
-  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+  <header class="bg-[#080E1C]/85 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 shadow-lg shadow-black/40">
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
       <div class="flex items-center space-x-3.5">
         <div class="h-12 flex items-center">
-          <img src="{{ logo_uri }}" alt="FERNOVA Logo" class="h-11 w-auto object-contain hover:scale-105 transition-transform">
+          <img src="{{ logo_uri }}" alt="FERNOVA Logo" class="h-11 w-auto object-contain hover:scale-105 transition-transform drop-shadow-[0_0_12px_rgba(0,210,255,0.3)]">
         </div>
         <div>
           <div class="flex items-center space-x-2">
-            <span class="font-black text-xl text-[#0B132B] tracking-wider leading-none">FERNOVA</span>
+            <span class="font-black text-xl text-white tracking-wider leading-none">FERNOVA</span>
             <span class="px-2 py-0.5 text-[9px] font-black bg-gradient-to-r from-[#0052D4] to-[#00D2FF] text-white rounded uppercase tracking-widest shadow-sm">SYSTEM v2.5</span>
           </div>
           <p class="text-[10px] font-extrabold tracking-widest text-[#FF7A00] mt-0.5 uppercase">IDEAS • CRAFT • EVOLVE</p>
         </div>
       </div>
       <div class="flex items-center space-x-2">
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-sky-50 text-[#0077B6] border border-sky-200 shadow-sm">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#0C1B33] text-[#38BDF8] border border-cyan-500/30 shadow-sm">
           <span class="mr-1.5 text-sm">❄️</span> Sistem Frozen Aktif
         </span>
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
-          <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#0B251F] text-emerald-400 border border-emerald-500/30 shadow-sm">
+          <span class="w-2 h-2 mr-1.5 bg-emerald-400 rounded-full animate-pulse"></span>
           Google Sheets Ready
         </span>
       </div>
@@ -83,49 +90,49 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
     
-    <div class="bg-white rounded-3xl border border-slate-200/90 p-6 md:p-9 shadow-sm border-fern-glow relative overflow-hidden">
-      <!-- Ambient Glow Orbs -->
-      <div class="absolute -top-16 -right-16 w-56 h-56 bg-gradient-to-bl from-blue-400/10 via-cyan-300/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
-      <div class="absolute -bottom-16 -left-16 w-56 h-56 bg-gradient-to-tr from-orange-400/10 via-amber-300/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
+    <div class="bg-[#0B132B]/80 backdrop-blur-md rounded-3xl border border-slate-800/90 p-6 md:p-9 shadow-2xl border-glow-dark relative overflow-hidden">
+      <!-- Glow Orbs inside card -->
+      <div class="absolute -top-16 -right-16 w-56 h-56 bg-gradient-to-bl from-blue-500/10 via-cyan-400/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
+      <div class="absolute -bottom-16 -left-16 w-56 h-56 bg-gradient-to-tr from-orange-500/10 via-amber-400/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
 
       <div class="max-w-xl mx-auto text-center space-y-2 mb-7 relative z-10">
-        <div class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-slate-100 text-[11px] font-bold text-[#0B132B] mb-1">
-          <span class="text-[#FF5E36]">✦</span>
+        <div class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-bold text-slate-300 mb-1">
+          <span class="text-[#FF7A00]">✦</span>
           <span>ENTERPRISE POS RECONCILIATION</span>
         </div>
-        <h2 class="text-3xl font-black text-[#0B132B] tracking-tight">Olah & Rekap Transaksi POS</h2>
-        <p class="text-sm text-slate-500 leading-relaxed">Upload file riwayat transaksi POS (.xlsx) Depok & Kelapa Gading untuk dikonversi otomatis ke format master laporan lengkap dengan rumus.</p>
+        <h2 class="text-3xl font-black text-white tracking-tight">Olah & Rekap Transaksi POS</h2>
+        <p class="text-sm text-slate-400 leading-relaxed">Upload file riwayat transaksi POS (.xlsx) Depok & Kelapa Gading untuk dikonversi otomatis ke format master laporan lengkap dengan rumus.</p>
       </div>
 
       <!-- Banner Sistem Frozen Kelapa Gading FERNOVA -->
-      <div class="max-w-xl mx-auto mb-6 p-4 rounded-2xl bg-gradient-to-r from-sky-50/90 via-blue-50/50 to-orange-50/40 border border-sky-200/80 shadow-sm flex items-start space-x-3.5 text-left relative z-10">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0052D4] to-[#00D2FF] text-white flex items-center justify-center text-xl shadow-md shadow-blue-500/20 shrink-0">
+      <div class="max-w-xl mx-auto mb-6 p-4 rounded-2xl bg-gradient-to-r from-[#0C1B38]/90 via-[#0E172A]/80 to-[#23171B]/50 border border-blue-500/30 shadow-lg flex items-start space-x-3.5 text-left relative z-10">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0052D4] to-[#00D2FF] text-white flex items-center justify-center text-xl shadow-lg shadow-blue-500/30 shrink-0">
           ❄️
         </div>
-        <div class="text-xs text-slate-700 leading-relaxed">
-          <span class="font-black text-[#0B132B] block text-sm mb-0.5 flex items-center">
+        <div class="text-xs text-slate-300 leading-relaxed">
+          <span class="font-black text-white block text-sm mb-0.5 flex items-center">
             <span>FERNOVA Frozen & Branch Intelligence Engine</span>
-            <span class="ml-2 text-[10px] px-1.5 py-0.2 bg-orange-100 text-[#FF5E36] font-bold rounded">Auto-Match</span>
+            <span class="ml-2 text-[10px] px-1.5 py-0.2 bg-orange-950/80 text-[#FF7A00] border border-orange-500/40 font-bold rounded">Auto-Match</span>
           </span>
           Sistem secara cerdas memeriksa seluruh produk berawalan <strong>Frozen</strong> atau transaksi <strong>Kelapa Gading</strong>, mencocokkan total bruto per faktur ke buku besar <em>Report Penjualan Frozen</em> (Nov & Okt) untuk memetakan nama cabang NAV asli (seperti <em>NAV Blok M, NAV Citraland, NAV Artha Gading, NAV Buah Batu Bandung</em>, dll). Transaksi Kelapa Gading ditaruh rapi di bawah dengan 3 baris pemisah kosong.
         </div>
       </div>
 
       <form id="uploadForm" class="max-w-xl mx-auto space-y-5 relative z-10">
-        <div id="dropZone" class="border-2 border-dashed border-sky-300 hover:border-[#FF7A00] bg-gradient-to-b from-sky-50/30 via-white to-orange-50/20 hover:from-sky-50/60 hover:to-orange-50/50 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-sm">
+        <div id="dropZone" class="border-2 border-dashed border-blue-500/30 hover:border-[#FF7A00] bg-[#070D1D]/70 hover:bg-[#0C152B]/90 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-inner">
           <input type="file" id="fileInput" name="file" accept=".xlsx" multiple class="hidden">
-          <div class="w-16 h-16 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
+          <div class="w-16 h-16 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-transform">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
-          <p id="fileNameDisplay" class="font-extrabold text-[#0B132B] text-base group-hover:text-[#0052D4] transition-colors">Klik untuk memilih file Excel atau tarik ke sini</p>
+          <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors">Klik untuk memilih file Excel atau tarik ke sini</p>
           <p class="text-xs text-slate-400 mt-1">Bisa pilih file POS Depok + Kelapa Gading sekaligus (.xlsx)</p>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-[#0B132B] mb-1.5">Target Nama Sheet di Master Spreadsheet</label>
-          <select id="sheetName" name="sheet_name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-sm font-semibold text-[#0B132B] focus:outline-none focus:ring-2 focus:ring-[#0052D4]">
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">Target Nama Sheet di Master Spreadsheet</label>
+          <select id="sheetName" name="sheet_name" class="w-full bg-[#080E1C] border border-slate-700 rounded-xl px-3.5 py-3 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[#0052D4]">
             <option value="Nov" selected>Nov (November)</option>
             <option value="Okt">Okt (Oktober)</option>
             <option value="Des">Des (Desember)</option>
@@ -142,51 +149,51 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <p class="text-[11px] text-slate-400 mt-1">Diskon, pajak, dan rekening bank dihitung otomatis berdasarkan jenis transaksi dan outlet.</p>
         </div>
 
-        <button type="submit" id="btnProses" class="w-full bg-gradient-to-r from-[#0052D4] via-[#2563EB] to-[#00D2FF] hover:from-[#0041A8] hover:to-[#00B4D8] text-white font-extrabold py-3.5 px-6 rounded-xl shadow-lg shadow-blue-500/25 transition-all transform hover:-translate-y-0.5 flex items-center justify-center space-x-2">
+        <button type="submit" id="btnProses" class="w-full bg-gradient-to-r from-[#0052D4] via-[#2563EB] to-[#00D2FF] hover:from-[#0041A8] hover:to-[#00B4D8] text-white font-extrabold py-3.5 px-6 rounded-xl shadow-lg shadow-blue-500/30 transition-all transform hover:-translate-y-0.5 flex items-center justify-center space-x-2">
           <span>Olah Data & Buat Rumus Otomatis</span>
-          <span class="text-orange-200">✦</span>
+          <span class="text-orange-300">✦</span>
         </button>
       </form>
     </div>
 
     <div id="loadingState" class="hidden text-center py-12">
-      <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-[#0052D4] border-t-transparent shadow-lg"></div>
-      <p class="mt-4 text-sm font-bold text-[#0B132B]">Sedang memproses formula & mencocokkan data Frozen...</p>
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-[#00D2FF] border-t-transparent shadow-lg shadow-cyan-500/20"></div>
+      <p class="mt-4 text-sm font-bold text-slate-200">Sedang memproses formula & mencocokkan data Frozen...</p>
     </div>
 
     <div id="resultSection" class="hidden space-y-6">
       
-      <!-- 5 Metric Cards dengan palet resmi logo FERNOVA -->
+      <!-- 5 Metric Cards Gelap -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow transition">
-          <p class="text-xs font-bold text-slate-500">Total Transaksi</p>
-          <p id="statStruk" class="text-2xl font-black text-[#0B132B] mt-1">0</p>
-          <span class="text-[11px] text-slate-400">Total struk gabungan</span>
+        <div class="bg-[#0B132B]/80 backdrop-blur-sm p-5 rounded-2xl border border-slate-800 shadow-lg">
+          <p class="text-xs font-bold text-slate-400">Total Transaksi</p>
+          <p id="statStruk" class="text-2xl font-black text-white mt-1">0</p>
+          <span class="text-[11px] text-slate-500">Total struk gabungan</span>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-blue-200 bg-blue-50/30 shadow-sm hover:shadow transition">
-          <p class="text-xs font-bold text-[#0052D4]">Transaksi Depok</p>
-          <p id="statDepok" class="text-2xl font-black text-[#0052D4] mt-1">0</p>
-          <span class="text-[11px] text-slate-400">Reguler / Atas</span>
+        <div class="bg-[#08152E]/90 p-5 rounded-2xl border border-blue-900/60 shadow-lg">
+          <p class="text-xs font-bold text-[#38BDF8]">Transaksi Depok</p>
+          <p id="statDepok" class="text-2xl font-black text-[#38BDF8] mt-1">0</p>
+          <span class="text-[11px] text-slate-500">Reguler / Atas</span>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-cyan-300 bg-gradient-to-br from-cyan-50/70 to-orange-50/30 shadow-sm hover:shadow transition">
-          <p class="text-xs font-bold text-[#0077B6] flex items-center"><span class="mr-1">❄️</span> Frozen KG</p>
-          <p id="statFrozen" class="text-2xl font-black text-[#0077B6] mt-1">0</p>
+        <div class="bg-gradient-to-br from-[#07243D]/90 to-[#1C162E]/90 p-5 rounded-2xl border border-cyan-500/40 shadow-lg">
+          <p class="text-xs font-bold text-[#00D2FF] flex items-center"><span class="mr-1">❄️</span> Frozen KG</p>
+          <p id="statFrozen" class="text-2xl font-black text-[#00D2FF] mt-1">0</p>
           <span id="statFrozenGross" class="text-[11px] text-[#FF7A00] font-black">Rp 0</span>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-orange-200 bg-orange-50/30 shadow-sm hover:shadow transition">
+        <div class="bg-[#1C111E]/90 p-5 rounded-2xl border border-orange-900/50 shadow-lg">
           <p class="text-xs font-bold text-[#FF5E36]">Gross Sales</p>
           <p id="statGross" class="text-2xl font-black text-[#FF5E36] mt-1">Rp 0</p>
-          <span class="text-[11px] text-slate-400">Baris 5 Rumus =SUM</span>
+          <span class="text-[11px] text-slate-500">Baris 5 Rumus =SUM</span>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-emerald-200 bg-emerald-50/30 shadow-sm hover:shadow transition">
-          <p class="text-xs font-bold text-emerald-700">Net Sales</p>
-          <p id="statNet" class="text-2xl font-black text-emerald-600 mt-1">Rp 0</p>
-          <span class="text-[11px] text-slate-400">Setelah diskon & pajak</span>
+        <div class="bg-[#0A1F1B]/90 p-5 rounded-2xl border border-emerald-900/50 shadow-lg">
+          <p class="text-xs font-bold text-emerald-400">Net Sales</p>
+          <p id="statNet" class="text-2xl font-black text-emerald-400 mt-1">Rp 0</p>
+          <span class="text-[11px] text-slate-500">Setelah diskon & pajak</span>
         </div>
       </div>
 
-      <!-- Action Hero Card (Deep Navy Midnight dengan sentuhan Cyan & Orange) -->
-      <div class="bg-gradient-to-r from-[#070E20] via-[#0B1736] to-[#121C3D] text-white rounded-3xl p-6 md:p-8 shadow-2xl border border-blue-900/60 relative overflow-hidden">
+      <!-- Action Hero Card (Deep Midnight dengan Cyan & Orange Glow) -->
+      <div class="bg-gradient-to-r from-[#070E20] via-[#0B1736] to-[#121C3D] text-white rounded-3xl p-6 md:p-8 shadow-2xl border border-blue-900/70 relative overflow-hidden">
         <!-- Glow Orbs -->
         <div class="absolute -right-10 -top-10 w-48 h-48 bg-[#00D2FF]/20 rounded-full blur-3xl pointer-events-none"></div>
         <div class="absolute right-40 -bottom-10 w-48 h-48 bg-[#FF5E36]/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -201,8 +208,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <p class="text-xs text-slate-300 max-w-xl leading-relaxed">Seluruh formula Gross Sales (=SUM), Diskon outlet, Pajak PB1, Penjualan Bersih, dan alokasi rekening multi-bank telah dihitung otomatis.</p>
           </div>
           <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto shrink-0">
-            <a id="btnDownload" href="#" class="w-full sm:w-auto text-center bg-white hover:bg-slate-100 text-[#0B132B] font-extrabold px-6 py-3.5 rounded-xl shadow transition flex items-center justify-center space-x-2 border border-slate-200">
-              <svg class="w-5 h-5 text-[#0052D4]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a id="btnDownload" href="#" class="w-full sm:w-auto text-center bg-slate-800/90 hover:bg-slate-700 text-white font-extrabold px-6 py-3.5 rounded-xl shadow transition flex items-center justify-center space-x-2 border border-slate-700">
+              <svg class="w-5 h-5 text-[#38BDF8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
               </svg>
               <span>Download Excel (.xlsx)</span>
@@ -217,18 +224,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- Preview Data Table -->
-      <div class="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm">
-        <div class="px-6 py-4.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
+      <!-- Preview Data Table Tema Gelap -->
+      <div class="bg-[#0B132B]/90 backdrop-blur-sm rounded-3xl border border-slate-800 overflow-hidden shadow-2xl">
+        <div class="px-6 py-4.5 border-b border-slate-800 flex items-center justify-between bg-[#080E1C]/80">
           <div>
-            <h4 class="font-extrabold text-[#0B132B] text-base">Preview Data Hasil Rekap</h4>
+            <h4 class="font-extrabold text-white text-base">Preview Data Hasil Rekap</h4>
             <p class="text-xs text-slate-400">Menampilkan sampel baris dari Depok dan Kelapa Gading (Frozen)</p>
           </div>
-          <span class="text-xs px-3 py-1 bg-white font-bold rounded-full text-[#0052D4] border border-blue-100 shadow-sm">Urut Kronologis Ascending</span>
+          <span class="text-xs px-3 py-1 bg-[#0D1B36] font-bold rounded-full text-[#38BDF8] border border-blue-900/60 shadow-sm">Urut Kronologis Ascending</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-gradient-to-r from-[#0B132B] via-[#101D42] to-[#0B132B] text-slate-100 font-bold border-b border-blue-900">
+            <thead class="bg-[#050A16] text-slate-200 font-bold border-b border-slate-800">
               <tr>
                 <th class="p-3">Faktur</th>
                 <th class="p-3">Tanggal</th>
@@ -245,7 +252,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 <th class="p-3 text-center">Rekening</th>
               </tr>
             </thead>
-            <tbody id="previewTableBody" class="divide-y divide-slate-100 text-slate-700">
+            <tbody id="previewTableBody" class="divide-y divide-slate-800/80 text-slate-300">
             </tbody>
           </table>
         </div>
@@ -253,26 +260,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     </div>
 
-    <!-- Modal Sinkronisasi Google Sheets -->
-    <div id="syncModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div class="bg-white rounded-3xl max-w-lg w-full p-6 md:p-7 shadow-2xl space-y-4 border border-slate-100">
-        <div class="flex items-center justify-between border-b pb-3">
+    <!-- Modal Sinkronisasi Google Sheets Tema Gelap -->
+    <div id="syncModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-[#0B132B] rounded-3xl max-w-lg w-full p-6 md:p-7 shadow-2xl space-y-4 border border-slate-700">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <div class="flex items-center space-x-2">
-            <span class="text-[#FF5E36] font-bold text-lg">✦</span>
-            <h3 class="font-black text-lg text-[#0B132B]">Kirim Otomatis ke Google Sheets</h3>
+            <span class="text-[#FF7A00] font-bold text-lg">✦</span>
+            <h3 class="font-black text-lg text-white">Kirim Otomatis ke Google Sheets</h3>
           </div>
-          <button id="btnCloseModal" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+          <button id="btnCloseModal" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
         </div>
         
-        <p class="text-xs text-slate-500 leading-relaxed">
+        <p class="text-xs text-slate-400 leading-relaxed">
           Seluruh data transaksi dan formula akan langsung diisikan ke tab Google Spreadsheet yang dipilih via Webhook resmi FERNOVA.
         </p>
 
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-bold text-[#0B132B] mb-1.5">Webhook URL Google Apps Script:</label>
-            <input type="text" id="webhookUrl" value="https://script.google.com/macros/s/AKfycbznS-ya3TvKPVfYJsXKNEp8FtdR9MpxbjO7K-DqXoPTv9modtgxeeutgwd_PTFke5puFA/exec" class="w-full text-xs p-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0052D4] font-mono text-slate-600 font-medium">
-            <span class="inline-flex items-center mt-1.5 text-[11px] text-emerald-600 font-bold">
+            <label class="block text-xs font-bold text-slate-300 mb-1.5">Webhook URL Google Apps Script:</label>
+            <input type="text" id="webhookUrl" value="https://script.google.com/macros/s/AKfycbznS-ya3TvKPVfYJsXKNEp8FtdR9MpxbjO7K-DqXoPTv9modtgxeeutgwd_PTFke5puFA/exec" class="w-full text-xs p-3 bg-[#060A14] border border-slate-700 rounded-xl focus:ring-2 focus:ring-[#00D2FF] font-mono text-slate-200 font-medium">
+            <span class="inline-flex items-center mt-1.5 text-[11px] text-emerald-400 font-bold">
               <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
               URL Resmi Apps Script Terpasang (Siap Kirim)
             </span>
@@ -280,7 +287,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
 
         <div class="flex justify-end space-x-2 pt-2">
-          <button id="btnCancelModal" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+          <button id="btnCancelModal" class="px-4 py-2 text-xs font-bold text-slate-400 hover:bg-slate-800 rounded-xl">Batal</button>
           <button id="btnExecuteSync" class="px-5 py-2.5 text-xs font-extrabold bg-gradient-to-r from-[#FF7A00] to-[#EA580C] hover:from-[#E66900] hover:to-[#C2410C] text-white rounded-xl shadow-lg shadow-orange-500/25 flex items-center space-x-1.5 transform hover:-translate-y-0.5">
             <span id="btnSyncText">Kirim Sekarang</span>
             <span>✦</span>
@@ -289,16 +296,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- Footer FERNOVA -->
-    <footer class="pt-10 pb-14 text-center text-xs text-slate-400 border-t border-slate-200 mt-14 space-y-2">
+    <!-- Footer FERNOVA Gelap -->
+    <footer class="pt-10 pb-14 text-center text-xs text-slate-500 border-t border-slate-800/80 mt-14 space-y-2">
       <div class="flex items-center justify-center space-x-2">
-        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-        <span class="font-black text-[#0B132B] tracking-wider text-sm">FERNOVA</span>
-        <span class="text-[#FF5E36] font-bold">✦</span>
-        <span class="text-slate-500 font-medium tracking-wide">POS & Financial Automation System</span>
+        <span class="w-2 h-2 rounded-full bg-[#00D2FF] animate-pulse"></span>
+        <span class="font-black text-white tracking-wider text-sm">FERNOVA</span>
+        <span class="text-[#FF7A00] font-bold">✦</span>
+        <span class="text-slate-400 font-medium tracking-wide">POS & Financial Automation System</span>
       </div>
-      <p class="text-[11px] font-extrabold text-slate-400 tracking-widest uppercase">IDEAS • CRAFT • EVOLVE</p>
-      <p class="text-[10px] text-slate-400">© 2026 FERNOVA System. Developed for WDF Financial & POS Automation.</p>
+      <p class="text-[11px] font-extrabold text-[#FF7A00] tracking-widest uppercase">IDEAS • CRAFT • EVOLVE</p>
+      <p class="text-[10px] text-slate-600">© 2026 FERNOVA System. Developed for WDF Financial & POS Automation.</p>
     </footer>
 
   </main>
@@ -320,11 +327,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     dropZone.addEventListener('click', () => fileInput.click());
-    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-sky-100/60'); });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-sky-100/60'));
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-blue-900/30'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-blue-900/30'));
     dropZone.addEventListener('drop', (e) => {
       e.preventDefault();
-      dropZone.classList.remove('bg-sky-100/60');
+      dropZone.classList.remove('bg-blue-900/30');
       if (e.dataTransfer.files.length > 0) {
         fileInput.files = e.dataTransfer.files;
         updateFileNames(e.dataTransfer.files);
@@ -393,35 +400,35 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         data.preview_rows.forEach(row => {
           const tr = document.createElement('tr');
           if (row.is_divider) {
-            tr.className = 'bg-gradient-to-r from-[#070E20] via-[#0F214D] to-[#070E20] text-cyan-300 font-bold text-center border-y-2 border-[#FF5E36]';
-            tr.innerHTML = `<td colspan="13" class="py-2.5 text-xs tracking-wider uppercase"><span class="text-orange-400 mr-2">✦</span>${row.title}<span class="text-orange-400 ml-2">✦</span></td>`;
+            tr.className = 'bg-gradient-to-r from-[#040812] via-[#0C1B3E] to-[#040812] text-cyan-300 font-bold text-center border-y-2 border-[#FF5E36]';
+            tr.innerHTML = `<td colspan="13" class="py-2.5 text-xs tracking-wider uppercase"><span class="text-[#FF7A00] mr-2">✦</span>${row.title}<span class="text-[#FF7A00] ml-2">✦</span></td>`;
           } else {
-            tr.className = row.is_first_in_struk ? (row.is_frozen ? 'bg-sky-50/50 font-medium' : 'bg-blue-50/25 font-medium') : '';
+            tr.className = row.is_first_in_struk ? (row.is_frozen ? 'bg-cyan-950/30 font-medium' : 'bg-blue-950/25 font-medium') : 'hover:bg-slate-800/40';
             let custBadge = '';
             if (row.is_frozen || row.customer.startsWith('NAV') && row.customer !== 'NAV Depok') {
-              custBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-extrabold bg-gradient-to-r from-cyan-50 to-blue-50 text-[#0077B6] border border-cyan-300 shadow-sm"><span class="mr-1">❄️</span>${row.customer}</span>`;
+              custBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-extrabold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 shadow-sm"><span class="mr-1">❄️</span>${row.customer}</span>`;
             } else if (row.customer === 'NAV Depok') {
-              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-[#0052D4]">${row.customer}</span>`;
+              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950/80 text-blue-300 border border-blue-600/30">${row.customer}</span>`;
             } else if (row.customer === 'CASH') {
-              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">${row.customer}</span>`;
+              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-600/30">${row.customer}</span>`;
             } else {
-              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700">${row.customer}</span>`;
+              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700">${row.customer}</span>`;
             }
 
             tr.innerHTML = `
-              <td class="p-3 font-mono text-xs">${row.struk}</td>
-              <td class="p-3 whitespace-nowrap">${row.tanggal}</td>
-              <td class="p-3 whitespace-nowrap">${row.outlet}</td>
+              <td class="p-3 font-mono text-xs text-slate-300">${row.struk}</td>
+              <td class="p-3 whitespace-nowrap text-slate-300">${row.tanggal}</td>
+              <td class="p-3 whitespace-nowrap text-slate-300">${row.outlet}</td>
               <td class="p-3 whitespace-nowrap">${custBadge}</td>
-              <td class="p-3">${row.produk}</td>
-              <td class="p-3 text-right font-medium">${row.qty}</td>
-              <td class="p-3 text-right font-medium">${row.harga_satuan.toLocaleString()}</td>
-              <td class="p-3 text-right font-mono text-slate-500">${row.formula_harga}</td>
-              <td class="p-3 text-right font-mono font-semibold">${row.formula_gross || '-'}</td>
-              <td class="p-3 text-right font-mono">${row.formula_disc || '-'}</td>
-              <td class="p-3 text-right font-mono">${row.formula_tax || '-'}</td>
-              <td class="p-3 text-right font-mono font-bold text-[#0B132B]">${row.formula_net || '-'}</td>
-              <td class="p-3 text-center text-xs font-bold text-slate-600">${row.rekening || '-'}</td>
+              <td class="p-3 text-slate-200">${row.produk}</td>
+              <td class="p-3 text-right font-medium text-slate-200">${row.qty}</td>
+              <td class="p-3 text-right font-medium text-slate-200">${row.harga_satuan.toLocaleString()}</td>
+              <td class="p-3 text-right font-mono text-slate-400">${row.formula_harga}</td>
+              <td class="p-3 text-right font-mono font-semibold text-slate-100">${row.formula_gross || '-'}</td>
+              <td class="p-3 text-right font-mono text-slate-400">${row.formula_disc || '-'}</td>
+              <td class="p-3 text-right font-mono text-slate-400">${row.formula_tax || '-'}</td>
+              <td class="p-3 text-right font-mono font-bold text-[#38BDF8]">${row.formula_net || '-'}</td>
+              <td class="p-3 text-center text-xs font-bold text-slate-300">${row.rekening || '-'}</td>
             `;
           }
           tbody.appendChild(tr);
