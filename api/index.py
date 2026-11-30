@@ -269,7 +269,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           method: 'POST',
           body: formData
         });
-        const data = await resp.json();
+        
+        const text = await resp.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (jsonErr) {
+          throw new Error('Server mengembalikan respon tidak valid (Status ' + resp.status + ')');
+        }
+
         loadingState.classList.add('hidden');
 
         if (!resp.ok) {
@@ -366,16 +374,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </html>
 """
 
-@app.route("/")
-@app.route("/api")
-@app.route("/api/index")
-@app.route("/api/index.py")
-def index():
-    return render_template_string(HTML_TEMPLATE)
-
-@app.route("/api/process", methods=["POST"])
-@app.route("/process", methods=["POST"])
-def process_file():
+def execute_process_file():
     uploaded_files = request.files.getlist("file")
     if not uploaded_files or uploaded_files[0].filename == "":
         return jsonify({"error": "File tidak ditemukan dalam request"}), 400
@@ -499,9 +498,6 @@ def process_file():
             pelanggan_str = first_item["pelanggan"]
             first_prod_lower = first_item["produk"].lower()
 
-            # -------------------------------------------------------------------------
-            # LOGIKA OTOMATIS: DETEKSI KELAPA GADING, DEPOK, SEMANGGI, CASH & TRANSFER
-            # -------------------------------------------------------------------------
             is_kelapa_gading = ("KELAPA GADING" in outlet_upper) or ("frozen" in first_prod_lower)
             is_semanggi = ("SEMANGGI" in outlet_upper) or ("mall semanggi" in pelanggan_str.lower())
             is_bali = ("BALI" in outlet_upper)
@@ -510,9 +506,6 @@ def process_file():
             is_nav_general = ("nav" in kode_byr_lower) or ("nav" in first_prod_lower) or ("nav" in pelanggan_str.lower())
 
             if is_kelapa_gading:
-                # WDF KELAPA GADING: Produk frozen ke cabang NAV
-                # Jika ada nama pelanggan spesifik (misal NAV Artha Gading, NAV Citraland), gunakan itu.
-                # Jika kosong, gunakan 'NAV Kelapa Gading'.
                 if pelanggan_str and "nav" in pelanggan_str.lower():
                     customer_name = pelanggan_str
                 elif pelanggan_str:
@@ -552,9 +545,6 @@ def process_file():
                 transaction_type = "GENERAL"
                 rekening_label = "Rek PT"
 
-            # -------------------------------------------------------------------------
-            # FORMULA DISKON, PAJAK, DAN NET SALES
-            # -------------------------------------------------------------------------
             inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
             raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
 
@@ -571,14 +561,12 @@ def process_file():
                 inv_tax_nominal = 0.0
 
             elif transaction_type == "KELAPA_GADING":
-                # Kelapa Gading (Frozen): Diskon 0%, Pajak 0% (Sesuai Master Sheet Okt baris 295-403)
                 disc_formula_str = "0"
                 inv_disc_nominal = 0.0
                 tax_formula_str = "0"
                 inv_tax_nominal = 0.0
 
             elif transaction_type in ["CASH", "TRANSFER"]:
-                # CASH / TRANSFER: Kena Pajak PB1 10%
                 if raw_explicit_disc > 0:
                     disc_formula_str = str(int(raw_explicit_disc))
                     inv_disc_nominal = raw_explicit_disc
@@ -636,7 +624,6 @@ def process_file():
                     ws_out[f"M{r}"] = formula_net
                     ws_out[f"N{r}"] = item["tanggal"]
 
-                    # Routing Rekening
                     if transaction_type == "CASH":
                         ws_out[f"O{r}"] = f"=M{r}"
                     elif transaction_type in ["TRANSFER", "BALI"]:
@@ -646,7 +633,6 @@ def process_file():
                         ws_out[f"S{r}"] = admin_formula_str
                         ws_out[f"R{r}"] = f"=M{r}-S{r}"
                     else:
-                        # NAV Depok, Kelapa Gading, dll -> Kolom Q (Rek PT)
                         ws_out[f"Q{r}"] = f"=M{r}"
 
                 row_sync = [
@@ -718,6 +704,7 @@ def process_file():
             "rows": raw_rows_for_sync
         }
 
+        # Sediakan download_url baik via /api/download maupun query parameter /?download=
         return jsonify({
             "status": "success",
             "batch_id": batch_id,
@@ -735,17 +722,7 @@ def process_file():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-@app.route("/api/download/<filename>")
-@app.route("/download/<filename>")
-def download_file(filename):
-    file_path = os.path.join(EXPORT_DIR, filename)
-    if os.path.exists(file_path):
-        return send_file(file_path, as_attachment=True, download_name=filename)
-    return jsonify({"error": "File tidak ditemukan"}), 404
-
-@app.route("/api/sync-google-sheets", methods=["POST"])
-@app.route("/sync-google-sheets", methods=["POST"])
-def sync_google_sheets():
+def execute_sync():
     data = request.json or {}
     webhook_url = data.get("webhook_url")
     batch_id = data.get("batch_id")
@@ -776,8 +753,52 @@ def sync_google_sheets():
     except Exception as e:
         return jsonify({"error": f"Gagal menghubungi Google Apps Script: {str(e)}"}), 500
 
+def execute_download(filename):
+    file_path = os.path.join(EXPORT_DIR, filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, as_attachment=True, download_name=filename)
+    return jsonify({"error": "File tidak ditemukan"}), 404
+
+# ROUTE UNIVERSAL: Menangani semua variasi path dari Vercel
+@app.route("/", methods=["GET", "POST"])
+@app.route("/api", methods=["GET", "POST"])
+@app.route("/api/index", methods=["GET", "POST"])
+@app.route("/api/index.py", methods=["GET", "POST"])
+@app.route("/api/process", methods=["GET", "POST"])
+@app.route("/process", methods=["GET", "POST"])
+def universal_handler():
+    # 1. Jika request adalah POST dengan file -> Proses file
+    if request.method == "POST":
+        if "file" in request.files or len(request.files) > 0:
+            return execute_process_file()
+        elif request.is_json and "webhook_url" in (request.json or {}):
+            return execute_sync()
+
+    # 2. Jika request adalah download query parameter ?download=filename
+    dl_name = request.args.get("download")
+    if dl_name:
+        return execute_download(dl_name)
+
+    # 3. Default: Tampilkan halaman HTML
+    return render_template_string(HTML_TEMPLATE)
+
+@app.route("/api/download/<filename>")
+@app.route("/download/<filename>")
+def download_route(filename):
+    return execute_download(filename)
+
+@app.route("/api/sync-google-sheets", methods=["POST"])
+@app.route("/sync-google-sheets", methods=["POST"])
+def sync_route():
+    return execute_sync()
+
 @app.errorhandler(404)
 def handle_404(e):
+    if request.method == "POST":
+        if "file" in request.files or len(request.files) > 0:
+            return execute_process_file()
+        elif request.is_json and "webhook_url" in (request.json or {}):
+            return execute_sync()
     if request.method == "GET" and not request.path.startswith("/api/download"):
         return render_template_string(HTML_TEMPLATE)
     return jsonify({"error": "Not found"}), 404
