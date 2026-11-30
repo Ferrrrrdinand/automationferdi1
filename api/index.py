@@ -417,6 +417,15 @@ def extract_sort_key(struk, orders):
 
     return (year, month, day, hour, minute, second, struk)
 
+def is_kelapa_gading_struk(items):
+    for item in items:
+        outlet_upper = item.get("outlet", "").upper()
+        prod_lower = item.get("produk", "").lower()
+        pelanggan_lower = item.get("pelanggan", "").lower()
+        if "KELAPA GADING" in outlet_upper or "frozen" in prod_lower or "kelapa gading" in pelanggan_lower:
+            return True
+    return False
+
 def execute_process_file():
     uploaded_files = request.files.getlist("file")
     if not uploaded_files or uploaded_files[0].filename == "":
@@ -484,8 +493,21 @@ def execute_process_file():
                 }
                 orders[struk].append(row_data)
 
-        # Urutkan seluruh struk berdasarkan Tanggal & Jam (Kronologis: Dari tanggal 1 sampai akhir bulan)
-        order_order = sorted(order_order, key=lambda s: extract_sort_key(s, orders))
+        # Pisahkan transaksi menjadi 2 kelompok:
+        # 1. Kelompok WDF Depok & Reguler (dine-in, takeaway, cash, transfer, semanggi, bali)
+        # 2. Kelompok WDF Kelapa Gading & Frozen (berada di bawah WDF Depok dengan 3 baris pemisah)
+        depok_struks = [s for s in order_order if not is_kelapa_gading_struk(orders[s])]
+        kg_struks = [s for s in order_order if is_kelapa_gading_struk(orders[s])]
+
+        # Urutkan masing-masing kelompok secara kronologis (tanggal & jam ascending)
+        depok_struks = sorted(depok_struks, key=lambda s: extract_sort_key(s, orders))
+        kg_struks = sorted(kg_struks, key=lambda s: extract_sort_key(s, orders))
+
+        struk_groups = []
+        if depok_struks:
+            struk_groups.append(("DEPOK", depok_struks))
+        if kg_struks:
+            struk_groups.append(("KELAPA_GADING", kg_struks))
 
         wb_out = openpyxl.Workbook()
         ws_out = wb_out.active
@@ -531,193 +553,199 @@ def execute_process_file():
         total_gross_nominal = 0
         total_net_nominal = 0
 
-        for struk in order_order:
-            items = orders[struk]
-            first_row_inv = curr_row
-            last_row_inv = curr_row + len(items) - 1
+        for group_idx, (group_type, struk_list) in enumerate(struk_groups):
+            if group_idx > 0:
+                # 3 baris kosong pemisah antara WDF Depok dan WDF Kelapa Gading
+                curr_row += 3
+                raw_rows_for_sync.extend([[""] * 20, [""] * 20, [""] * 20])
 
-            first_item = items[0]
-            outlet_str = first_item["outlet"]
-            outlet_upper = outlet_str.upper()
-            kode_byr_lower = first_item["kode_bayar"].lower()
-            metode_byr_upper = first_item["metode_bayar"].upper()
-            pelanggan_str = first_item["pelanggan"]
-            first_prod_lower = first_item["produk"].lower()
+            for struk in struk_list:
+                items = orders[struk]
+                first_row_inv = curr_row
+                last_row_inv = curr_row + len(items) - 1
 
-            is_kelapa_gading = ("KELAPA GADING" in outlet_upper) or ("frozen" in first_prod_lower)
-            is_semanggi = ("SEMANGGI" in outlet_upper) or ("mall semanggi" in pelanggan_str.lower())
-            is_bali = ("BALI" in outlet_upper)
-            is_cash = (metode_byr_upper == "CASH") or ("cash" in kode_byr_lower)
-            is_transfer = (metode_byr_upper == "TRANSFER") or ("tf" in kode_byr_lower) or ("wdf" in kode_byr_lower)
-            is_nav_general = ("nav" in kode_byr_lower) or ("nav" in first_prod_lower) or ("nav" in pelanggan_str.lower())
+                first_item = items[0]
+                outlet_str = first_item["outlet"]
+                outlet_upper = outlet_str.upper()
+                kode_byr_lower = first_item["kode_bayar"].lower()
+                metode_byr_upper = first_item["metode_bayar"].upper()
+                pelanggan_str = first_item["pelanggan"]
+                first_prod_lower = first_item["produk"].lower()
 
-            if is_kelapa_gading:
-                if pelanggan_str and "nav" in pelanggan_str.lower():
-                    customer_name = pelanggan_str
-                elif pelanggan_str:
-                    customer_name = f"NAV {pelanggan_str}"
+                is_kelapa_gading = ("KELAPA GADING" in outlet_upper) or ("frozen" in first_prod_lower)
+                is_semanggi = ("SEMANGGI" in outlet_upper) or ("mall semanggi" in pelanggan_str.lower())
+                is_bali = ("BALI" in outlet_upper)
+                is_cash = (metode_byr_upper == "CASH") or ("cash" in kode_byr_lower)
+                is_transfer = (metode_byr_upper == "TRANSFER") or ("tf" in kode_byr_lower) or ("wdf" in kode_byr_lower)
+                is_nav_general = ("nav" in kode_byr_lower) or ("nav" in first_prod_lower) or ("nav" in pelanggan_str.lower())
+
+                if is_kelapa_gading:
+                    if pelanggan_str and "nav" in pelanggan_str.lower():
+                        customer_name = pelanggan_str
+                    elif pelanggan_str:
+                        customer_name = f"NAV {pelanggan_str}"
+                    else:
+                        customer_name = "NAV Kelapa Gading"
+                    transaction_type = "KELAPA_GADING"
+                    rekening_label = "Rek PT"
+
+                elif is_semanggi:
+                    customer_name = "Mall Semanggi"
+                    transaction_type = "MALL_SEMANGGI"
+                    rekening_label = "Rek BRI/Mandiri"
+
+                elif is_bali:
+                    customer_name = "Bu Vivi Sovia"
+                    transaction_type = "BALI"
+                    rekening_label = "Rek BCA"
+
+                elif is_cash:
+                    customer_name = "CASH"
+                    transaction_type = "CASH"
+                    rekening_label = "Dana Tunai"
+
+                elif is_transfer:
+                    customer_name = "TRANSFER"
+                    transaction_type = "TRANSFER"
+                    rekening_label = "Rek BCA"
+
+                elif is_nav_general or ("DEPOK" in outlet_upper):
+                    customer_name = "NAV Depok"
+                    transaction_type = "NAV_DEPOK"
+                    rekening_label = "Rek PT"
+
                 else:
-                    customer_name = "NAV Kelapa Gading"
-                transaction_type = "KELAPA_GADING"
-                rekening_label = "Rek PT"
+                    customer_name = pelanggan_str or first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
+                    transaction_type = "GENERAL"
+                    rekening_label = "Rek PT"
 
-            elif is_semanggi:
-                customer_name = "Mall Semanggi"
-                transaction_type = "MALL_SEMANGGI"
-                rekening_label = "Rek BRI/Mandiri"
+                inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
+                raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
 
-            elif is_bali:
-                customer_name = "Bu Vivi Sovia"
-                transaction_type = "BALI"
-                rekening_label = "Rek BCA"
+                if transaction_type == "NAV_DEPOK":
+                    disc_formula_str = f"=J{curr_row}*20%"
+                    inv_disc_nominal = inv_gross_nominal * 0.20
+                    tax_formula_str = "0"
+                    inv_tax_nominal = 0.0
 
-            elif is_cash:
-                customer_name = "CASH"
-                transaction_type = "CASH"
-                rekening_label = "Dana Tunai"
+                elif transaction_type == "MALL_SEMANGGI":
+                    disc_formula_str = f"=J{curr_row}*25%"
+                    inv_disc_nominal = inv_gross_nominal * 0.25
+                    tax_formula_str = "0"
+                    inv_tax_nominal = 0.0
 
-            elif is_transfer:
-                customer_name = "TRANSFER"
-                transaction_type = "TRANSFER"
-                rekening_label = "Rek BCA"
+                elif transaction_type == "KELAPA_GADING":
+                    disc_formula_str = "0"
+                    inv_disc_nominal = 0.0
+                    tax_formula_str = "0"
+                    inv_tax_nominal = 0.0
 
-            elif is_nav_general or ("DEPOK" in outlet_upper):
-                customer_name = "NAV Depok"
-                transaction_type = "NAV_DEPOK"
-                rekening_label = "Rek PT"
+                elif transaction_type in ["CASH", "TRANSFER"]:
+                    if raw_explicit_disc > 0:
+                        disc_formula_str = str(int(raw_explicit_disc))
+                        inv_disc_nominal = raw_explicit_disc
+                    else:
+                        disc_formula_str = "0"
+                        inv_disc_nominal = 0.0
+                    tax_formula_str = f"=J{curr_row}*10%"
+                    inv_tax_nominal = (inv_gross_nominal - inv_disc_nominal) * 0.10
 
-            else:
-                customer_name = pelanggan_str or first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
-                transaction_type = "GENERAL"
-                rekening_label = "Rek PT"
-
-            inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
-            raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
-
-            if transaction_type == "NAV_DEPOK":
-                disc_formula_str = f"=J{curr_row}*20%"
-                inv_disc_nominal = inv_gross_nominal * 0.20
-                tax_formula_str = "0"
-                inv_tax_nominal = 0.0
-
-            elif transaction_type == "MALL_SEMANGGI":
-                disc_formula_str = f"=J{curr_row}*25%"
-                inv_disc_nominal = inv_gross_nominal * 0.25
-                tax_formula_str = "0"
-                inv_tax_nominal = 0.0
-
-            elif transaction_type == "KELAPA_GADING":
-                disc_formula_str = "0"
-                inv_disc_nominal = 0.0
-                tax_formula_str = "0"
-                inv_tax_nominal = 0.0
-
-            elif transaction_type in ["CASH", "TRANSFER"]:
-                if raw_explicit_disc > 0:
-                    disc_formula_str = str(int(raw_explicit_disc))
-                    inv_disc_nominal = raw_explicit_disc
                 else:
                     disc_formula_str = "0"
                     inv_disc_nominal = 0.0
-                tax_formula_str = f"=J{curr_row}*10%"
-                inv_tax_nominal = (inv_gross_nominal - inv_disc_nominal) * 0.10
+                    tax_formula_str = "0"
+                    inv_tax_nominal = 0.0
 
-            else:
-                disc_formula_str = "0"
-                inv_disc_nominal = 0.0
-                tax_formula_str = "0"
-                inv_tax_nominal = 0.0
+                inv_net_nominal = inv_gross_nominal - inv_disc_nominal + inv_tax_nominal
+                total_gross_nominal += inv_gross_nominal
+                total_net_nominal += inv_net_nominal
 
-            inv_net_nominal = inv_gross_nominal - inv_disc_nominal + inv_tax_nominal
-            total_gross_nominal += inv_gross_nominal
-            total_net_nominal += inv_net_nominal
+                for idx, item in enumerate(items):
+                    r = curr_row
+                    ws_out[f"A{r}"] = item["struk"]
+                    ws_out[f"B{r}"] = item["tanggal"]
+                    ws_out[f"C{r}"] = item["outlet"]
+                    ws_out[f"D{r}"] = item["jam"]
+                    ws_out[f"E{r}"] = customer_name
+                    ws_out[f"F{r}"] = item["produk"]
+                    ws_out[f"G{r}"] = item["qty"]
+                    ws_out[f"H{r}"] = item["harga_satuan"]
+                    ws_out[f"I{r}"] = f"=G{r}*H{r}"
 
-            for idx, item in enumerate(items):
-                r = curr_row
-                ws_out[f"A{r}"] = item["struk"]
-                ws_out[f"B{r}"] = item["tanggal"]
-                ws_out[f"C{r}"] = item["outlet"]
-                ws_out[f"D{r}"] = item["jam"]
-                ws_out[f"E{r}"] = customer_name
-                ws_out[f"F{r}"] = item["produk"]
-                ws_out[f"G{r}"] = item["qty"]
-                ws_out[f"H{r}"] = item["harga_satuan"]
-                ws_out[f"I{r}"] = f"=G{r}*H{r}"
+                    formula_gross = ""
+                    formula_disc = ""
+                    formula_tax = ""
+                    formula_net = ""
+                    admin_formula_str = ""
 
-                formula_gross = ""
-                formula_disc = ""
-                formula_tax = ""
-                formula_net = ""
-                admin_formula_str = ""
+                    if idx == 0:
+                        formula_gross = f"=SUM(I{r})" if first_row_inv == last_row_inv else f"=SUM(I{first_row_inv}:I{last_row_inv})"
+                        ws_out[f"J{r}"] = formula_gross
 
-                if idx == 0:
-                    formula_gross = f"=SUM(I{r})" if first_row_inv == last_row_inv else f"=SUM(I{first_row_inv}:I{last_row_inv})"
-                    ws_out[f"J{r}"] = formula_gross
+                        formula_disc = disc_formula_str
+                        if formula_disc == "0":
+                            ws_out[f"K{r}"] = 0.0
+                        else:
+                            ws_out[f"K{r}"] = formula_disc
 
-                    formula_disc = disc_formula_str
-                    if formula_disc == "0":
-                        ws_out[f"K{r}"] = 0.0
-                    else:
-                        ws_out[f"K{r}"] = formula_disc
+                        formula_tax = tax_formula_str
+                        if formula_tax == "0":
+                            ws_out[f"L{r}"] = 0.0
+                        else:
+                            ws_out[f"L{r}"] = formula_tax
 
-                    formula_tax = tax_formula_str
-                    if formula_tax == "0":
-                        ws_out[f"L{r}"] = 0.0
-                    else:
-                        ws_out[f"L{r}"] = formula_tax
+                        formula_net = f"=J{r}-K{r}+L{r}"
+                        ws_out[f"M{r}"] = formula_net
+                        ws_out[f"N{r}"] = item["tanggal"]
 
-                    formula_net = f"=J{r}-K{r}+L{r}"
-                    ws_out[f"M{r}"] = formula_net
-                    ws_out[f"N{r}"] = item["tanggal"]
+                        if transaction_type == "CASH":
+                            ws_out[f"O{r}"] = f"=M{r}"
+                        elif transaction_type in ["TRANSFER", "BALI"]:
+                            ws_out[f"P{r}"] = f"=M{r}"
+                        elif transaction_type == "MALL_SEMANGGI":
+                            admin_formula_str = f"=(M{r}*25%)+(M{r}*0.781%)"
+                            ws_out[f"S{r}"] = admin_formula_str
+                            ws_out[f"R{r}"] = f"=M{r}-S{r}"
+                        else:
+                            ws_out[f"Q{r}"] = f"=M{r}"
 
-                    if transaction_type == "CASH":
-                        ws_out[f"O{r}"] = f"=M{r}"
-                    elif transaction_type in ["TRANSFER", "BALI"]:
-                        ws_out[f"P{r}"] = f"=M{r}"
-                    elif transaction_type == "MALL_SEMANGGI":
-                        admin_formula_str = f"=(M{r}*25%)+(M{r}*0.781%)"
-                        ws_out[f"S{r}"] = admin_formula_str
-                        ws_out[f"R{r}"] = f"=M{r}-S{r}"
-                    else:
-                        ws_out[f"Q{r}"] = f"=M{r}"
+                    row_sync = [
+                        item["struk"], item["tanggal"], item["outlet"], item["jam"],
+                        customer_name, item["produk"], item["qty"], item["harga_satuan"],
+                        f"=G{r}*H{r}",
+                        formula_gross if idx == 0 else "",
+                        formula_disc if idx == 0 else "",
+                        formula_tax if idx == 0 else "",
+                        formula_net if idx == 0 else "",
+                        item["tanggal"] if idx == 0 else "",
+                        f"=M{r}" if (idx == 0 and transaction_type == "CASH") else "",
+                        f"=M{r}" if (idx == 0 and transaction_type in ["TRANSFER", "BALI"]) else "",
+                        f"=M{r}" if (idx == 0 and transaction_type not in ["CASH", "TRANSFER", "BALI", "MALL_SEMANGGI"]) else "",
+                        f"=M{r}-S{r}" if (idx == 0 and transaction_type == "MALL_SEMANGGI") else "",
+                        admin_formula_str if idx == 0 else "",
+                        ""
+                    ]
+                    raw_rows_for_sync.append(row_sync)
 
-                row_sync = [
-                    item["struk"], item["tanggal"], item["outlet"], item["jam"],
-                    customer_name, item["produk"], item["qty"], item["harga_satuan"],
-                    f"=G{r}*H{r}",
-                    formula_gross if idx == 0 else "",
-                    formula_disc if idx == 0 else "",
-                    formula_tax if idx == 0 else "",
-                    formula_net if idx == 0 else "",
-                    item["tanggal"] if idx == 0 else "",
-                    f"=M{r}" if (idx == 0 and transaction_type == "CASH") else "",
-                    f"=M{r}" if (idx == 0 and transaction_type in ["TRANSFER", "BALI"]) else "",
-                    f"=M{r}" if (idx == 0 and transaction_type not in ["CASH", "TRANSFER", "BALI", "MALL_SEMANGGI"]) else "",
-                    f"=M{r}-S{r}" if (idx == 0 and transaction_type == "MALL_SEMANGGI") else "",
-                    admin_formula_str if idx == 0 else "",
-                    ""
-                ]
-                raw_rows_for_sync.append(row_sync)
+                    if len(preview_rows) < 15:
+                        preview_rows.append({
+                            "is_first_in_struk": (idx == 0),
+                            "struk": item["struk"],
+                            "tanggal": item["tanggal"],
+                            "outlet": item["outlet"],
+                            "customer": customer_name,
+                            "produk": item["produk"],
+                            "qty": item["qty"],
+                            "harga_satuan": item["harga_satuan"],
+                            "formula_harga": f"=G{r}*H{r}",
+                            "formula_gross": formula_gross,
+                            "formula_disc": formula_disc if formula_disc != "0" else "0",
+                            "formula_tax": formula_tax if formula_tax != "0" else "0",
+                            "formula_net": formula_net,
+                            "rekening": rekening_label if idx == 0 else ""
+                        })
 
-                if len(preview_rows) < 15:
-                    preview_rows.append({
-                        "is_first_in_struk": (idx == 0),
-                        "struk": item["struk"],
-                        "tanggal": item["tanggal"],
-                        "outlet": item["outlet"],
-                        "customer": customer_name,
-                        "produk": item["produk"],
-                        "qty": item["qty"],
-                        "harga_satuan": item["harga_satuan"],
-                        "formula_harga": f"=G{r}*H{r}",
-                        "formula_gross": formula_gross,
-                        "formula_disc": formula_disc if formula_disc != "0" else "0",
-                        "formula_tax": formula_tax if formula_tax != "0" else "0",
-                        "formula_net": formula_net,
-                        "rekening": rekening_label if idx == 0 else ""
-                    })
-
-                curr_row += 1
+                    curr_row += 1
 
         last_data_row = curr_row - 1
 
@@ -755,13 +783,15 @@ def execute_process_file():
             "batch_id": batch_id,
             "sheet_name": target_sheet,
             "download_url": f"/api/download/{output_filename}",
+            "download_param": f"/?download={output_filename}",
             "summary": {
                 "total_struk": len(order_order),
                 "total_items": sum(len(v) for v in orders.values()),
                 "total_gross": int(total_gross_nominal),
                 "total_net": int(total_net_nominal)
             },
-            "preview_rows": preview_rows
+            "preview_rows": preview_rows,
+            "rows": raw_rows_for_sync
         })
 
     except Exception as e:

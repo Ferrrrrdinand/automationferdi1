@@ -62,6 +62,15 @@ def extract_sort_key(struk, orders):
 
     return (year, month, day, hour, minute, second, struk)
 
+def is_kelapa_gading_struk(items):
+    for item in items:
+        outlet_upper = str(item.get("outlet", "")).upper()
+        prod_lower = str(item.get("produk", "")).lower()
+        pelanggan_lower = str(item.get("pelanggan", "")).lower()
+        if "KELAPA GADING" in outlet_upper or "frozen" in prod_lower or "kelapa gading" in pelanggan_lower:
+            return True
+    return False
+
 def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
     print(f"[*] Membaca file mentah: {file_mentah}")
     wb_raw = openpyxl.load_workbook(file_mentah, data_only=True)
@@ -110,10 +119,22 @@ def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
         }
         orders[struk].append(row_data)
 
-    # Urutkan seluruh struk berdasarkan Tanggal & Jam (Kronologis: Dari tanggal 1 sampai akhir bulan)
-    order_order = sorted(order_order, key=lambda s: extract_sort_key(s, orders))
+    # Pisahkan transaksi menjadi 2 kelompok:
+    # 1. Kelompok WDF Depok & Reguler
+    # 2. Kelompok WDF Kelapa Gading & Frozen
+    depok_struks = [s for s in order_order if not is_kelapa_gading_struk(orders[s])]
+    kg_struks = [s for s in order_order if is_kelapa_gading_struk(orders[s])]
 
-    print(f"[*] Ditemukan {len(order_order)} transaksi unik, total {sum(len(v) for v in orders.values())} baris item.")
+    depok_struks = sorted(depok_struks, key=lambda s: extract_sort_key(s, orders))
+    kg_struks = sorted(kg_struks, key=lambda s: extract_sort_key(s, orders))
+
+    struk_groups = []
+    if depok_struks:
+        struk_groups.append(("DEPOK", depok_struks))
+    if kg_struks:
+        struk_groups.append(("KELAPA_GADING", kg_struks))
+
+    print(f"[*] Ditemukan {len(order_order)} transaksi unik (Depok: {len(depok_struks)}, Kelapa Gading/Frozen: {len(kg_struks)}), total {sum(len(v) for v in orders.values())} baris item.")
 
     # 3. Buat Workbook Baru dengan format Master Bulanan
     wb_out = openpyxl.Workbook()
@@ -172,70 +193,87 @@ def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
     curr_row = 6
     start_data_row = curr_row
 
-    for struk in order_order:
-        items = orders[struk]
-        first_row_inv = curr_row
-        last_row_inv = curr_row + len(items) - 1
+    for group_idx, (group_type, struk_list) in enumerate(struk_groups):
+        if group_idx > 0:
+            # 3 baris kosong pemisah
+            curr_row += 3
 
-        # Tentukan tipe Customer / Metode Pembayaran
-        first_item = items[0]
-        kode_byr = first_item["kode_bayar"].lower()
-        metode_byr = first_item["metode_bayar"].upper()
+        for struk in struk_list:
+            items = orders[struk]
+            first_row_inv = curr_row
+            last_row_inv = curr_row + len(items) - 1
 
-        is_nav = ("nav" in kode_byr) or ("nav" in str(first_item["produk"]).lower())
-        is_cash = (metode_byr == "CASH") or ("cash" in kode_byr)
-        is_transfer = (metode_byr == "TRANSFER") or ("tf" in kode_byr)
+            first_item = items[0]
+            outlet_upper = str(first_item.get("outlet", "")).upper()
+            kode_byr = str(first_item.get("kode_bayar", "")).lower()
+            metode_byr = str(first_item.get("metode_bayar", "")).upper()
+            first_prod = str(first_item.get("produk", "")).lower()
+            pelanggan_raw = str(first_item.get("pelanggan", "")).strip()
 
-        if is_nav:
-            customer_name = "NAV Depok"
-        elif is_cash:
-            customer_name = "CASH"
-        elif is_transfer:
-            customer_name = "TRANSFER"
-        else:
-            customer_name = first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
+            is_kg = ("KELAPA GADING" in outlet_upper) or ("frozen" in first_prod)
+            is_semanggi = ("SEMANGGI" in outlet_upper)
+            is_cash = (metode_byr == "CASH") or ("cash" in kode_byr)
+            is_transfer = (metode_byr == "TRANSFER") or ("tf" in kode_byr)
+            is_nav = ("nav" in kode_byr) or ("nav" in first_prod) or ("nav" in pelanggan_raw.lower())
 
-        for idx, item in enumerate(items):
-            r = curr_row
-            ws_out[f"A{r}"] = item["struk"]
-            ws_out[f"B{r}"] = item["tanggal"]
-            ws_out[f"C{r}"] = item["outlet"]
-            ws_out[f"D{r}"] = item["jam"]
-            ws_out[f"E{r}"] = customer_name
-            ws_out[f"F{r}"] = item["produk"]
-            ws_out[f"G{r}"] = float(item["qty"])
-            ws_out[f"H{r}"] = float(item["harga_satuan"])
-            ws_out[f"I{r}"] = f"=G{r}*H{r}"  # Rumus Harga
+            if is_kg:
+                customer_name = pelanggan_raw if ("nav" in pelanggan_raw.lower()) else (f"NAV {pelanggan_raw}" if pelanggan_raw else "NAV Kelapa Gading")
+            elif is_semanggi:
+                customer_name = "Mall Semanggi"
+            elif is_cash:
+                customer_name = "CASH"
+            elif is_transfer:
+                customer_name = "TRANSFER"
+            elif is_nav or ("DEPOK" in outlet_upper):
+                customer_name = "NAV Depok"
+            else:
+                customer_name = pelanggan_raw or first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
 
-            # Kalkulasi Faktur (Hanya pada baris pertama struk)
-            if idx == 0:
-                if first_row_inv == last_row_inv:
-                    ws_out[f"J{r}"] = f"=SUM(I{r})"
-                else:
-                    ws_out[f"J{r}"] = f"=SUM(I{first_row_inv}:I{last_row_inv})"
+            for idx, item in enumerate(items):
+                r = curr_row
+                ws_out[f"A{r}"] = item["struk"]
+                ws_out[f"B{r}"] = item["tanggal"]
+                ws_out[f"C{r}"] = item["outlet"]
+                ws_out[f"D{r}"] = item["jam"]
+                ws_out[f"E{r}"] = customer_name
+                ws_out[f"F{r}"] = item["produk"]
+                ws_out[f"G{r}"] = float(item["qty"])
+                ws_out[f"H{r}"] = float(item["harga_satuan"])
+                ws_out[f"I{r}"] = f"=G{r}*H{r}"
 
-                # Diskon & Pajak sesuai tipe transaksi
-                if is_nav:
-                    ws_out[f"K{r}"] = f"=J{r}*20%"  # Diskon 20% NAV
-                    ws_out[f"L{r}"] = 0.0          # Non Pajak
-                else:
-                    ws_out[f"K{r}"] = 0.0
-                    ws_out[f"L{r}"] = f"=J{r}*10%"  # Pajak 10%
+                if idx == 0:
+                    if first_row_inv == last_row_inv:
+                        ws_out[f"J{r}"] = f"=SUM(I{r})"
+                    else:
+                        ws_out[f"J{r}"] = f"=SUM(I{first_row_inv}:I{last_row_inv})"
 
-                ws_out[f"M{r}"] = f"=J{r}-K{r}+L{r}"  # Net Sales
-                ws_out[f"N{r}"] = item["tanggal"]
+                    if is_kg:
+                        ws_out[f"K{r}"] = 0.0
+                        ws_out[f"L{r}"] = 0.0
+                    elif is_semanggi:
+                        ws_out[f"K{r}"] = f"=J{r}*25%"
+                        ws_out[f"L{r}"] = 0.0
+                    elif is_nav or ("DEPOK" in outlet_upper and not (is_cash or is_transfer)):
+                        ws_out[f"K{r}"] = f"=J{r}*20%"
+                        ws_out[f"L{r}"] = 0.0
+                    else:
+                        ws_out[f"K{r}"] = 0.0
+                        ws_out[f"L{r}"] = f"=J{r}*10%"
 
-                # Alokasi Rekening Pembayaran
-                if is_cash:
-                    ws_out[f"O{r}"] = f"=M{r}"  # Tunai
-                elif is_transfer:
-                    ws_out[f"P{r}"] = f"=M{r}"  # BCA
-                elif is_nav:
-                    ws_out[f"Q{r}"] = f"=M{r}"  # Rek PT
-                else:
-                    ws_out[f"Q{r}"] = f"=M{r}"
+                    ws_out[f"M{r}"] = f"=J{r}-K{r}+L{r}"
+                    ws_out[f"N{r}"] = item["tanggal"]
 
-            curr_row += 1
+                    if is_cash:
+                        ws_out[f"O{r}"] = f"=M{r}"
+                    elif is_transfer:
+                        ws_out[f"P{r}"] = f"=M{r}"
+                    elif is_semanggi:
+                        ws_out[f"S{r}"] = f"=(M{r}*25%)+(M{r}*0.781%)"
+                        ws_out[f"R{r}"] = f"=M{r}-S{r}"
+                    else:
+                        ws_out[f"Q{r}"] = f"=M{r}"
+
+                curr_row += 1
 
     last_data_row = curr_row - 1
 
