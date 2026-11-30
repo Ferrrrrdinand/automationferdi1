@@ -1,26 +1,53 @@
 import os
 import uuid
 import json
+import tempfile
 import urllib.request
 from collections import defaultdict
-from flask import Flask, render_template, request, jsonify, send_from_directory
+from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-app = Flask(__name__)
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
-EXPORT_DIR = os.path.join(BASE_DIR, "exports")
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+# Cek lokasi folder templates
+if os.path.exists(os.path.join(CURRENT_DIR, "templates")):
+    TEMPLATE_DIR = os.path.join(CURRENT_DIR, "templates")
+else:
+    TEMPLATE_DIR = os.path.join(os.path.dirname(CURRENT_DIR), "templates")
+
+app = Flask(__name__, template_folder=TEMPLATE_DIR)
+
+# Di lingkungan serverless (Vercel), folder root bersifat read-only.
+# Gunakan tempfile.gettempdir() (/tmp) jika di Vercel atau jika tidak ada akses tulis.
+if os.environ.get("VERCEL") or not os.access(CURRENT_DIR, os.W_OK):
+    TEMP_BASE = tempfile.gettempdir()
+else:
+    TEMP_BASE = CURRENT_DIR
+
+UPLOAD_DIR = os.path.join(TEMP_BASE, "uploads")
+EXPORT_DIR = os.path.join(TEMP_BASE, "exports")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(EXPORT_DIR, exist_ok=True)
 
-# Cache untuk penyimpanan data sementara per batch
 BATCH_CACHE = {}
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    try:
+        return render_template("index.html")
+    except Exception:
+        # Fallback jika template loader serverless membutuhkan path absolut langsung
+        possible_paths = [
+            os.path.join(CURRENT_DIR, "templates", "index.html"),
+            os.path.join(os.path.dirname(CURRENT_DIR), "templates", "index.html"),
+            os.path.join(os.getcwd(), "templates", "index.html")
+        ]
+        for p in possible_paths:
+            if os.path.exists(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    return f.read()
+        return "<h3>Aplikasi berjalan. Template index.html sedang dimuat...</h3>"
 
 @app.route("/api/process", methods=["POST"])
 def process_file():
@@ -45,7 +72,6 @@ def process_file():
         wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
         ws_raw = wb_raw.active
 
-        # Ambil header
         headers = {}
         for col in range(1, ws_raw.max_column + 1):
             val = ws_raw.cell(row=1, column=col).value
@@ -86,7 +112,6 @@ def process_file():
             }
             orders[struk].append(row_data)
 
-        # Buat Workbook Master
         wb_out = openpyxl.Workbook()
         ws_out = wb_out.active
         ws_out.title = target_sheet
@@ -157,7 +182,6 @@ def process_file():
                 customer_name = first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
                 rekening_label = "Rek PT"
 
-            # Hitung subtotal kotor faktur
             inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
             if is_nav:
                 inv_disc_nominal = inv_gross_nominal * nav_discount_rate
@@ -214,7 +238,6 @@ def process_file():
                     else:
                         ws_out[f"Q{r}"] = f"=M{r}"
 
-                # Data baris untuk preview dan sync
                 row_sync = [
                     item["struk"], item["tanggal"], item["outlet"], item["jam"],
                     customer_name, item["produk"], item["qty"], item["harga_satuan"],
@@ -253,7 +276,6 @@ def process_file():
 
         last_data_row = curr_row - 1
 
-        # Baris 5 TOTAL
         ws_out["A5"] = "TOTAL"
         ws_out["A5"].font = font_bold
         ws_out["A5"].fill = fill_total
@@ -278,7 +300,6 @@ def process_file():
         output_filepath = os.path.join(EXPORT_DIR, output_filename)
         wb_out.save(output_filepath)
 
-        # Simpan ke BATCH_CACHE
         BATCH_CACHE[batch_id] = {
             "sheet_name": target_sheet,
             "rows": raw_rows_for_sync
@@ -303,7 +324,10 @@ def process_file():
 
 @app.route("/api/download/<filename>")
 def download_file(filename):
-    return send_from_directory(EXPORT_DIR, filename, as_attachment=True)
+    file_path = os.path.join(EXPORT_DIR, filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, as_attachment=True, download_name=filename)
+    return jsonify({"error": "File tidak ditemukan"}), 404
 
 @app.route("/api/sync-google-sheets", methods=["POST"])
 def sync_google_sheets():
@@ -338,8 +362,4 @@ def sync_google_sheets():
         return jsonify({"error": f"Gagal menghubungi Google Apps Script: {str(e)}"}), 500
 
 if __name__ == "__main__":
-    print("=" * 60)
-    print("  Aplikasi Otomatisasi Rekap POS WDF Berjalan!")
-    print("  Buka browser di: http://127.0.0.1:5000")
-    print("=" * 60)
     app.run(host="127.0.0.1", port=5000, debug=True)
