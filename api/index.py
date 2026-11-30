@@ -1,9 +1,687 @@
-import sys
 import os
+import uuid
+import json
+import tempfile
+import urllib.request
+from collections import defaultdict
+from flask import Flask, render_template_string, request, jsonify, send_file
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
 
-# Add root folder to sys.path so app can be imported cleanly
-root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if root_dir not in sys.path:
-    sys.path.insert(0, root_dir)
+app = Flask(__name__)
 
-from app import app
+# Direktori temporer yang aman untuk lingkungan Serverless / Vercel (/tmp)
+TEMP_BASE = tempfile.gettempdir()
+UPLOAD_DIR = os.path.join(TEMP_BASE, "wdf_uploads")
+EXPORT_DIR = os.path.join(TEMP_BASE, "wdf_exports")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+os.makedirs(EXPORT_DIR, exist_ok=True)
+
+BATCH_CACHE = {}
+
+# HTML Template disematkan langsung agar tidak bergantung pada pembacaan file sistem serverless
+HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Otomatisasi Rekap POS ke Google Spreadsheet</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-md shadow-indigo-100">
+          W
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-slate-900 leading-tight">Otomatisasi Rekap POS WDF</h1>
+          <p class="text-xs text-slate-500">Transformasi Data Kasir ke Format Master Google Spreadsheet</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2">
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+          <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+          Cloud Online
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+    
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm">
+      <div class="max-w-xl mx-auto text-center space-y-2 mb-6">
+        <h2 class="text-2xl font-bold text-slate-900">Upload File Riwayat Transaksi</h2>
+        <p class="text-sm text-slate-500">Pilih atau seret file Excel (.xlsx) hasil export dari sistem kasir POS</p>
+      </div>
+
+      <form id="uploadForm" class="max-w-xl mx-auto space-y-4">
+        <div id="dropZone" class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/30 hover:bg-indigo-50/60 rounded-2xl p-8 text-center transition cursor-pointer">
+          <input type="file" id="fileInput" name="file" accept=".xlsx" class="hidden">
+          <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <p id="fileNameDisplay" class="font-semibold text-slate-700 text-base">Klik untuk memilih file atau tarik ke sini</p>
+          <p class="text-xs text-slate-400 mt-1">Mendukung format .xlsx (Moka, Pawoon, Olsera, ESB)</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Target Nama Sheet</label>
+            <select id="sheetName" name="sheet_name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Nov" selected>Nov (November)</option>
+              <option value="Des">Des (Desember)</option>
+              <option value="Jan">Jan (Januari)</option>
+              <option value="Feb">Feb (Februari)</option>
+              <option value="Mar">Mar (Maret)</option>
+              <option value="April">April</option>
+              <option value="Mei">Mei</option>
+              <option value="Juni">Juni</option>
+              <option value="Juli">Juli</option>
+              <option value="Agust">Agust (Agustus)</option>
+              <option value="Sept">Sept (September)</option>
+              <option value="Okt">Okt (Oktober)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Diskon Khusus NAV</label>
+            <select id="navDiscount" name="nav_discount" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="0.20" selected>20% (Default Standar WDF)</option>
+              <option value="0.25">25%</option>
+              <option value="0.0">Tanpa Diskon (0%)</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" id="btnProses" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center space-x-2">
+          <span>Olah Data & Buat Rumus Otomatis</span>
+        </button>
+      </form>
+    </div>
+
+    <div id="loadingState" class="hidden text-center py-10">
+      <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-indigo-500 border-t-transparent"></div>
+      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memproses data dan menyusun rumus formula...</p>
+    </div>
+
+    <div id="resultSection" class="hidden space-y-6">
+      
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Total Transaksi (Struk)</p>
+          <p id="statStruk" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Total Item Produk</p>
+          <p id="statItems" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Gross Sales (Kotor)</p>
+          <p id="statGross" class="text-2xl font-bold text-indigo-600 mt-1">Rp 0</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Net Sales (Bersih)</p>
+          <p id="statNet" class="text-2xl font-bold text-emerald-600 mt-1">Rp 0</p>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-6 md:p-8 shadow-lg">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div class="space-y-1 text-center md:text-left">
+            <h3 class="text-xl font-bold">Data Berhasil Diolah dengan Rumus Formula Lengkap!</h3>
+            <p class="text-sm text-slate-300">File telah dilengkapi rumus =SUM(), =G*H, diskon 20%, pajak 10%, dan alokasi rekening.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+            <a id="btnDownload" href="#" class="w-full sm:w-auto text-center bg-white hover:bg-slate-100 text-slate-900 font-bold px-6 py-3 rounded-xl shadow transition flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              <span>Download Excel (.xlsx)</span>
+            </a>
+            <button id="btnOpenSyncModal" class="w-full sm:w-auto text-center bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-6 py-3 rounded-xl shadow transition flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
+              </svg>
+              <span>Kirim Langsung ke Google Sheets</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h4 class="font-bold text-slate-800">Preview Data Hasil Rekap</h4>
+          <span class="text-xs text-slate-400">Menampilkan 15 baris pertama</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="p-3">Faktur</th>
+                <th class="p-3">Tanggal</th>
+                <th class="p-3">Outlet</th>
+                <th class="p-3">Customer</th>
+                <th class="p-3">Produk</th>
+                <th class="p-3 text-right">Qty</th>
+                <th class="p-3 text-right">Harga Satuan</th>
+                <th class="p-3 text-right">Formula Harga</th>
+                <th class="p-3 text-right">Gross Sales</th>
+                <th class="p-3 text-right">Disc</th>
+                <th class="p-3 text-right">Tax</th>
+                <th class="p-3 text-right">Net Sales</th>
+                <th class="p-3 text-center">Rekening</th>
+              </tr>
+            </thead>
+            <tbody id="previewTableBody" class="divide-y divide-slate-100 text-slate-700">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <div id="syncModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b pb-3">
+          <h3 class="font-bold text-lg text-slate-900">Kirim Otomatis ke Google Sheets</h3>
+          <button id="btnCloseModal" class="text-slate-400 hover:text-slate-600">&times;</button>
+        </div>
+        
+        <p class="text-xs text-slate-500 leading-relaxed">
+          Agar web ini bisa langsung memasukkan data ke Google Spreadsheet Anda tanpa perlu login berulang kali, cukup pasang <b>Google Apps Script Web App</b> (sangat mudah, hanya 1 kali setup).
+        </p>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Webhook URL Google Apps Script Anda:</label>
+            <input type="text" id="webhookUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
+            <p class="font-semibold text-slate-700">Cara dapatkan Webhook URL (1 Menit):</p>
+            <ol class="list-decimal pl-4 space-y-0.5">
+              <li>Di Google Spreadsheet Anda, klik <b>Extensions</b> &gt; <b>Apps Script</b>.</li>
+              <li>Salin kode di file <code>google_apps_script.js</code>, lalu klik <b>Deploy</b> &gt; <b>New Deployment</b> (Type: <i>Web App</i>, Who has access: <i>Anyone</i>).</li>
+              <li>Paste URL-nya ke kolom di atas.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-2">
+          <button id="btnCancelModal" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+          <button id="btnExecuteSync" class="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow">Kirim Sekarang</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const uploadForm = document.getElementById('uploadForm');
+    const loadingState = document.getElementById('loadingState');
+    const resultSection = document.getElementById('resultSection');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-indigo-100/60'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-indigo-100/60'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('bg-indigo-100/60');
+      if (e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        fileNameDisplay.textContent = e.dataTransfer.files[0].name;
+      }
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) {
+        fileNameDisplay.textContent = fileInput.files[0].name;
+      }
+    });
+
+    uploadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!fileInput.files.length) {
+        alert('Silakan pilih file Excel terlebih dahulu!');
+        return;
+      }
+
+      const formData = new FormData(uploadForm);
+      loadingState.classList.remove('hidden');
+      resultSection.classList.add('hidden');
+
+      try {
+        const resp = await fetch('/api/process', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await resp.json();
+        loadingState.classList.add('hidden');
+
+        if (!resp.ok) {
+          alert('Error: ' + (data.error || 'Gagal memproses file'));
+          return;
+        }
+
+        document.getElementById('statStruk').textContent = data.summary.total_struk.toLocaleString();
+        document.getElementById('statItems').textContent = data.summary.total_items.toLocaleString();
+        document.getElementById('statGross').textContent = 'Rp ' + data.summary.total_gross.toLocaleString();
+        document.getElementById('statNet').textContent = 'Rp ' + data.summary.total_net.toLocaleString();
+        document.getElementById('btnDownload').href = data.download_url;
+
+        const tbody = document.getElementById('previewTableBody');
+        tbody.innerHTML = '';
+        data.preview_rows.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.className = row.is_first_in_struk ? 'bg-indigo-50/20 font-medium' : '';
+          tr.innerHTML = `
+            <td class="p-3 font-mono text-xs">${row.struk}</td>
+            <td class="p-3">${row.tanggal}</td>
+            <td class="p-3">${row.outlet}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[11px] ${row.customer === 'NAV Depok' ? 'bg-amber-100 text-amber-800' : (row.customer === 'CASH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}">${row.customer}</span></td>
+            <td class="p-3">${row.produk}</td>
+            <td class="p-3 text-right">${row.qty}</td>
+            <td class="p-3 text-right">${row.harga_satuan.toLocaleString()}</td>
+            <td class="p-3 text-right font-mono text-slate-500">${row.formula_harga}</td>
+            <td class="p-3 text-right font-mono">${row.formula_gross || '-'}</td>
+            <td class="p-3 text-right font-mono">${row.formula_disc || '-'}</td>
+            <td class="p-3 text-right font-mono">${row.formula_tax || '-'}</td>
+            <td class="p-3 text-right font-mono font-semibold">${row.formula_net || '-'}</td>
+            <td class="p-3 text-center text-xs font-semibold text-slate-600">${row.rekening || '-'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        resultSection.classList.remove('hidden');
+        window.currentProcessedData = data;
+
+      } catch (err) {
+        loadingState.classList.add('hidden');
+        alert('Terjadi kesalahan saat mengolah file: ' + err.message);
+      }
+    });
+
+    const syncModal = document.getElementById('syncModal');
+    document.getElementById('btnOpenSyncModal').addEventListener('click', () => syncModal.classList.remove('hidden'));
+    document.getElementById('btnCloseModal').addEventListener('click', () => syncModal.classList.add('hidden'));
+    document.getElementById('btnCancelModal').addEventListener('click', () => syncModal.classList.add('hidden'));
+
+    document.getElementById('btnExecuteSync').addEventListener('click', async () => {
+      const url = document.getElementById('webhookUrl').value.trim();
+      if (!url) {
+        alert('Silakan masukkan Webhook URL Apps Script Anda!');
+        return;
+      }
+      if (!window.currentProcessedData) {
+        alert('Belum ada data yang diproses.');
+        return;
+      }
+
+      const btn = document.getElementById('btnExecuteSync');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+
+      try {
+        const resp = await fetch('/api/sync-google-sheets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            webhook_url: url,
+            batch_id: window.currentProcessedData.batch_id,
+            sheet_name: window.currentProcessedData.sheet_name
+          })
+        });
+        const res = await resp.json();
+        btn.disabled = false;
+        btn.textContent = 'Kirim Sekarang';
+
+        if (resp.ok && res.status === 'success') {
+          alert('Berhasil! Data dan rumus telah berhasil dikirim ke Google Spreadsheet Anda.');
+          syncModal.classList.add('hidden');
+        } else {
+          alert('Gagal mengirim ke Google Sheets: ' + (res.message || res.error || 'Unknown error'));
+        }
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Sekarang';
+        alert('Error sinkronisasi: ' + e.message);
+      }
+    });
+  </script>
+</body>
+</html>
+"""
+
+@app.route("/")
+def index():
+    return render_template_string(HTML_TEMPLATE)
+
+@app.route("/api/process", methods=["POST"])
+def process_file():
+    if "file" not in request.files:
+        return jsonify({"error": "File tidak ditemukan dalam request"}), 400
+    
+    file = request.files["file"]
+    if file.filename == "":
+        return jsonify({"error": "Nama file kosong"}), 400
+
+    target_sheet = request.form.get("sheet_name", "Nov").strip()
+    try:
+        nav_discount_rate = float(request.form.get("nav_discount", 0.20))
+    except ValueError:
+        nav_discount_rate = 0.20
+
+    batch_id = str(uuid.uuid4())[:8]
+    raw_path = os.path.join(UPLOAD_DIR, f"{batch_id}_{file.filename}")
+    file.save(raw_path)
+
+    try:
+        wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
+        ws_raw = wb_raw.active
+
+        headers = {}
+        for col in range(1, ws_raw.max_column + 1):
+            val = ws_raw.cell(row=1, column=col).value
+            if val:
+                headers[str(val).strip()] = col
+
+        col_struk    = headers.get("No. Struk", 1)
+        col_tanggal  = headers.get("Tanggal", 2)
+        col_jam      = headers.get("Jam", 3)
+        col_outlet   = headers.get("Nama Outlet", 4)
+        col_produk   = headers.get("Produk", 7)
+        col_qty      = headers.get("Jumlah Produk", 9)
+        col_harga    = headers.get("Harga Per Produk", 11)
+        col_kode_byr = headers.get("Kode Pembayaran", 23)
+        col_metode   = headers.get("Metode Pembayaran", 24)
+
+        orders = defaultdict(list)
+        order_order = []
+
+        for r in range(2, ws_raw.max_row + 1):
+            struk = ws_raw.cell(row=r, column=col_struk).value
+            if not struk:
+                continue
+            struk = str(struk).strip()
+            if struk not in orders:
+                order_order.append(struk)
+
+            row_data = {
+                "struk": struk,
+                "tanggal": str(ws_raw.cell(row=r, column=col_tanggal).value or ""),
+                "jam": str(ws_raw.cell(row=r, column=col_jam).value or ""),
+                "outlet": str(ws_raw.cell(row=r, column=col_outlet).value or "WDF DEPOK"),
+                "produk": str(ws_raw.cell(row=r, column=col_produk).value or ""),
+                "qty": float(ws_raw.cell(row=r, column=col_qty).value or 1),
+                "harga_satuan": float(ws_raw.cell(row=r, column=col_harga).value or 0),
+                "kode_bayar": str(ws_raw.cell(row=r, column=col_kode_byr).value or "").strip(),
+                "metode_bayar": str(ws_raw.cell(row=r, column=col_metode).value or "").strip()
+            }
+            orders[struk].append(row_data)
+
+        wb_out = openpyxl.Workbook()
+        ws_out = wb_out.active
+        ws_out.title = target_sheet
+
+        font_bold = Font(name="Calibri", size=11, bold=True)
+        font_title = Font(name="Calibri", size=13, bold=True)
+        fill_header = PatternFill(start_color="D9E1F2", end_color="D9E1F2", fill_type="solid")
+        fill_total = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid")
+        border_thin = Side(border_style="thin", color="000000")
+        border_box = Border(left=border_thin, right=border_thin, top=border_thin, bottom=border_thin)
+
+        ws_out["A1"] = "Transaction History Report"
+        ws_out["A1"].font = font_title
+        ws_out["A2"] = "WDF PUSAT"
+        ws_out["A2"].font = font_bold
+        ws_out["N3"] = "Pembayaran"
+        ws_out["N3"].font = font_bold
+
+        header_cols = [
+            ("A", "Faktur Number"), ("B", "Date"), ("C", "Outlet"), ("D", "Jam"),
+            ("E", "Customer Name"), ("F", "Product"), ("G", "Qty"), ("H", "Harga Satuan"),
+            ("I", "Harga"), ("J", "Gross sales"), ("K", "Disc"), ("L", "Tax"),
+            ("M", "Net Sales"), ("N", "Tanggal"), ("O", "Dana Tunai"),
+            ("P", "Dana Masuk Rek BCA"), ("Q", "Dana Masuk Rek PT"),
+            ("R", "Dana Masuk Rek BRI"), ("S", "Nilai Admin Online"),
+            ("T", "Nilai di Report Merchant")
+        ]
+
+        for col_letter, title in header_cols:
+            cell = ws_out[f"{col_letter}4"]
+            cell.value = title
+            cell.font = font_bold
+            cell.fill = fill_header
+            cell.border = border_box
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+
+        curr_row = 6
+        start_data_row = curr_row
+
+        preview_rows = []
+        raw_rows_for_sync = []
+        total_gross_nominal = 0
+        total_net_nominal = 0
+
+        for struk in order_order:
+            items = orders[struk]
+            first_row_inv = curr_row
+            last_row_inv = curr_row + len(items) - 1
+
+            first_item = items[0]
+            kode_byr = first_item["kode_bayar"].lower()
+            metode_byr = first_item["metode_bayar"].upper()
+
+            is_nav = ("nav" in kode_byr) or ("nav" in str(first_item["produk"]).lower())
+            is_cash = (metode_byr == "CASH") or ("cash" in kode_byr)
+            is_transfer = (metode_byr == "TRANSFER") or ("tf" in kode_byr)
+
+            if is_nav:
+                customer_name = "NAV Depok"
+                rekening_label = "Rek PT"
+            elif is_cash:
+                customer_name = "CASH"
+                rekening_label = "Dana Tunai"
+            elif is_transfer:
+                customer_name = "TRANSFER"
+                rekening_label = "Rek BCA"
+            else:
+                customer_name = first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
+                rekening_label = "Rek PT"
+
+            inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
+            if is_nav:
+                inv_disc_nominal = inv_gross_nominal * nav_discount_rate
+                inv_tax_nominal = 0
+            else:
+                inv_disc_nominal = 0
+                inv_tax_nominal = inv_gross_nominal * 0.10
+            inv_net_nominal = inv_gross_nominal - inv_disc_nominal + inv_tax_nominal
+
+            total_gross_nominal += inv_gross_nominal
+            total_net_nominal += inv_net_nominal
+
+            for idx, item in enumerate(items):
+                r = curr_row
+                ws_out[f"A{r}"] = item["struk"]
+                ws_out[f"B{r}"] = item["tanggal"]
+                ws_out[f"C{r}"] = item["outlet"]
+                ws_out[f"D{r}"] = item["jam"]
+                ws_out[f"E{r}"] = customer_name
+                ws_out[f"F{r}"] = item["produk"]
+                ws_out[f"G{r}"] = item["qty"]
+                ws_out[f"H{r}"] = item["harga_satuan"]
+                ws_out[f"I{r}"] = f"=G{r}*H{r}"
+
+                formula_gross = ""
+                formula_disc = ""
+                formula_tax = ""
+                formula_net = ""
+
+                if idx == 0:
+                    formula_gross = f"=SUM(I{r})" if first_row_inv == last_row_inv else f"=SUM(I{first_row_inv}:I{last_row_inv})"
+                    ws_out[f"J{r}"] = formula_gross
+
+                    if is_nav:
+                        pct_str = f"{int(nav_discount_rate * 100)}%"
+                        formula_disc = f"=J{r}*{pct_str}"
+                        formula_tax = "0"
+                        ws_out[f"K{r}"] = formula_disc
+                        ws_out[f"L{r}"] = 0.0
+                    else:
+                        formula_disc = "0"
+                        formula_tax = f"=J{r}*10%"
+                        ws_out[f"K{r}"] = 0.0
+                        ws_out[f"L{r}"] = formula_tax
+
+                    formula_net = f"=J{r}-K{r}+L{r}"
+                    ws_out[f"M{r}"] = formula_net
+                    ws_out[f"N{r}"] = item["tanggal"]
+
+                    if is_cash:
+                        ws_out[f"O{r}"] = f"=M{r}"
+                    elif is_transfer:
+                        ws_out[f"P{r}"] = f"=M{r}"
+                    else:
+                        ws_out[f"Q{r}"] = f"=M{r}"
+
+                row_sync = [
+                    item["struk"], item["tanggal"], item["outlet"], item["jam"],
+                    customer_name, item["produk"], item["qty"], item["harga_satuan"],
+                    f"=G{r}*H{r}",
+                    formula_gross if idx == 0 else "",
+                    formula_disc if idx == 0 else "",
+                    formula_tax if idx == 0 else "",
+                    formula_net if idx == 0 else "",
+                    item["tanggal"] if idx == 0 else "",
+                    f"=M{r}" if (idx == 0 and is_cash) else "",
+                    f"=M{r}" if (idx == 0 and is_transfer) else "",
+                    f"=M{r}" if (idx == 0 and not is_cash and not is_transfer) else "",
+                    "", "", ""
+                ]
+                raw_rows_for_sync.append(row_sync)
+
+                if len(preview_rows) < 15:
+                    preview_rows.append({
+                        "is_first_in_struk": (idx == 0),
+                        "struk": item["struk"],
+                        "tanggal": item["tanggal"],
+                        "outlet": item["outlet"],
+                        "customer": customer_name,
+                        "produk": item["produk"],
+                        "qty": item["qty"],
+                        "harga_satuan": item["harga_satuan"],
+                        "formula_harga": f"=G{r}*H{r}",
+                        "formula_gross": formula_gross,
+                        "formula_disc": formula_disc,
+                        "formula_tax": formula_tax,
+                        "formula_net": formula_net,
+                        "rekening": rekening_label if idx == 0 else ""
+                    })
+
+                curr_row += 1
+
+        last_data_row = curr_row - 1
+
+        ws_out["A5"] = "TOTAL"
+        ws_out["A5"].font = font_bold
+        ws_out["A5"].fill = fill_total
+
+        for c in ["I", "J", "K", "L", "M", "O", "P", "Q", "R", "S"]:
+            cell = ws_out[f"{c}5"]
+            cell.value = f"=SUM({c}{start_data_row}:{c}{last_data_row})"
+            cell.font = font_bold
+            cell.fill = fill_total
+            cell.number_format = "#,##0"
+
+        for r in range(start_data_row, last_data_row + 1):
+            for col_name in ["G", "H", "I", "J", "K", "L", "M", "O", "P", "Q", "R", "S"]:
+                ws_out[f"{col_name}{r}"].number_format = "#,##0"
+
+        for col in ws_out.columns:
+            col_letter = get_column_letter(col[0].column)
+            max_len = max(len(str(cell.value or "")) for cell in col[:15])
+            ws_out.column_dimensions[col_letter].width = max(max_len + 4, 12)
+
+        output_filename = f"Rekap_{target_sheet}_{batch_id}.xlsx"
+        output_filepath = os.path.join(EXPORT_DIR, output_filename)
+        wb_out.save(output_filepath)
+
+        BATCH_CACHE[batch_id] = {
+            "sheet_name": target_sheet,
+            "rows": raw_rows_for_sync
+        }
+
+        return jsonify({
+            "status": "success",
+            "batch_id": batch_id,
+            "sheet_name": target_sheet,
+            "download_url": f"/api/download/{output_filename}",
+            "summary": {
+                "total_struk": len(order_order),
+                "total_items": sum(len(v) for v in orders.values()),
+                "total_gross": int(total_gross_nominal),
+                "total_net": int(total_net_nominal)
+            },
+            "preview_rows": preview_rows
+        })
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/api/download/<filename>")
+def download_file(filename):
+    file_path = os.path.join(EXPORT_DIR, filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, as_attachment=True, download_name=filename)
+    return jsonify({"error": "File tidak ditemukan"}), 404
+
+@app.route("/api/sync-google-sheets", methods=["POST"])
+def sync_google_sheets():
+    data = request.json or {}
+    webhook_url = data.get("webhook_url")
+    batch_id = data.get("batch_id")
+    sheet_name = data.get("sheet_name", "Nov")
+
+    if not webhook_url:
+        return jsonify({"error": "Webhook URL diperlukan"}), 400
+
+    batch_data = BATCH_CACHE.get(batch_id)
+    if not batch_data:
+        return jsonify({"error": "Data batch tidak ditemukan atau sudah kadaluarsa"}), 404
+
+    payload = json.dumps({
+        "sheet_name": sheet_name,
+        "rows": batch_data["rows"]
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        webhook_url,
+        data=payload,
+        headers={"Content-Type": "application/json"}
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            resp_body = resp.read().decode("utf-8")
+            return jsonify({"status": "success", "message": "Data berhasil dikirim ke Google Spreadsheet", "google_response": resp_body})
+    except Exception as e:
+        return jsonify({"error": f"Gagal menghubungi Google Apps Script: {str(e)}"}), 500
+
+# Untuk kompatibilitas Vercel Serverless
+handler = app
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=True)
