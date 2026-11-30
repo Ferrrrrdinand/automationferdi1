@@ -16,11 +16,51 @@ Fungsi:
 """
 
 import os
+import re
+import datetime
 import glob
 from collections import defaultdict
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+
+def extract_sort_key(struk, orders):
+    items = orders.get(struk, [])
+    if not items:
+        return (9999, 12, 31, 23, 59, 59, '')
+    first_item = items[0]
+    tgl_val = first_item.get("tanggal", "")
+    jam_val = first_item.get("jam", "")
+
+    year, month, day = 9999, 12, 31
+    if isinstance(tgl_val, (datetime.date, datetime.datetime)):
+        year, month, day = tgl_val.year, tgl_val.month, tgl_val.day
+    elif isinstance(tgl_val, str):
+        tgl_str = tgl_val.strip()
+        m_dmy = re.match(r"^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$", tgl_str)
+        if m_dmy:
+            day = int(m_dmy.group(1))
+            month = int(m_dmy.group(2))
+            year = int(m_dmy.group(3))
+        else:
+            m_ymd = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$", tgl_str)
+            if m_ymd:
+                year = int(m_ymd.group(1))
+                month = int(m_ymd.group(2))
+                day = int(m_ymd.group(3))
+
+    hour, minute, second = 0, 0, 0
+    if isinstance(jam_val, (datetime.time, datetime.datetime)):
+        hour, minute, second = jam_val.hour, jam_val.minute, jam_val.second
+    elif isinstance(jam_val, str):
+        jam_str = jam_val.strip()
+        m_time = re.match(r"^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$", jam_str)
+        if m_time:
+            hour = int(m_time.group(1))
+            minute = int(m_time.group(2))
+            second = int(m_time.group(3) or 0)
+
+    return (year, month, day, hour, minute, second, struk)
 
 def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
     print(f"[*] Membaca file mentah: {file_mentah}")
@@ -69,6 +109,9 @@ def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
             "metode_bayar": str(ws_raw.cell(row=r, column=col_metode).value or "").strip()
         }
         orders[struk].append(row_data)
+
+    # Urutkan seluruh struk berdasarkan Tanggal & Jam (Kronologis: Dari tanggal 1 sampai akhir bulan)
+    order_order = sorted(order_order, key=lambda s: extract_sort_key(s, orders))
 
     print(f"[*] Ditemukan {len(order_order)} transaksi unik, total {sum(len(v) for v in orders.values())} baris item.")
 
