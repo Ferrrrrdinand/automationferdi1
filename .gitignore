@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+
+# Uploads & Temporary files
+uploads/*
+!uploads/.gitkeep
+exports/*
+!exports/.gitkeep
+
+# Data Excel (Sensitif / Ukuran besar)
+*.xlsx
+*.xls
+spreadsheet_analisis.xlsx
+
+# OS
+Thumbs.db
+.DS_Store
