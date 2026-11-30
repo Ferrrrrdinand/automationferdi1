@@ -426,6 +426,59 @@ def is_kelapa_gading_struk(items):
             return True
     return False
 
+BUILTIN_FROZEN_MAP = {
+    880000: 'NAV Buah Batu Bandung',
+    1490000: 'NAV Citilink Bandung',
+    1454500: 'NAV Piset Bandung',
+    3550000: 'NAV Citraland',
+    2387500: 'NAV Artha Gading',
+    2055000: 'NAV Bogor',
+    405000: 'NAV Buah Batu Bandung',
+    2190000: 'NAV Dago Bandung',
+    810000: 'NAV Citilink Bandung',
+    2500000: 'NAV Piset Bandung',
+    862500: 'NAV Metro Bandung',
+    1950000: 'NAV Blok M',
+    321500: 'NAV Artha Gading',
+    105000: 'NAV Citraland',
+    1865000: 'NAV Artha Gading',
+    2635000: 'NAV Citraland',
+    1820000: 'NAV Bogor',
+    1130000: 'NAV Buah Batu Bandung',
+    2454500: 'NAV Citilink Bandung',
+    2645000: 'NAV Piset Bandung',
+    482500: 'NAV Metro Bandung',
+    1242500: 'NAV Artha Gading',
+    333000: 'NAV Citraland'
+}
+
+def parse_frozen_report_file(wb):
+    f_map = {}
+    summary_ws = None
+    for name in wb.sheetnames:
+        if "summary" in name.lower():
+            summary_ws = wb[name]
+            break
+    if not summary_ws:
+        summary_ws = wb.active
+
+    for r in range(1, summary_ws.max_row + 1):
+        val_b = summary_ws.cell(r, 2).value
+        val_c = summary_ws.cell(r, 3).value
+        if val_b and val_c:
+            cust_str = str(val_b).strip()
+            if cust_str.lower().startswith("nav"):
+                gross_clean = 0
+                if isinstance(val_c, (int, float)):
+                    gross_clean = float(val_c)
+                else:
+                    digits = re.sub(r"[^\d]", "", str(val_c))
+                    if digits:
+                        gross_clean = float(digits)
+                if gross_clean > 0:
+                    f_map[int(gross_clean)] = cust_str
+    return f_map
+
 def execute_process_file():
     uploaded_files = request.files.getlist("file")
     if not uploaded_files or uploaded_files[0].filename == "":
@@ -436,6 +489,7 @@ def execute_process_file():
 
     orders = defaultdict(list)
     order_order = []
+    dynamic_frozen_map = {}
 
     try:
         for file in uploaded_files:
@@ -446,6 +500,16 @@ def execute_process_file():
 
             wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
             ws_raw = wb_raw.active
+
+            # Cek apakah ini file Report Penjualan Frozen (punya sheet summary atau tanpa kolom No. Struk)
+            is_frozen_report = any("summary" in name.lower() for name in wb_raw.sheetnames)
+            first_row_vals = [str(ws_raw.cell(1, col).value or "") for col in range(1, 10)]
+
+            if is_frozen_report or ("No. Struk" not in first_row_vals and "Tanggal" not in first_row_vals):
+                parsed_f = parse_frozen_report_file(wb_raw)
+                if parsed_f:
+                    dynamic_frozen_map.update(parsed_f)
+                continue
 
             headers = {}
             for col in range(1, ws_raw.max_column + 1):
@@ -579,13 +643,21 @@ def execute_process_file():
                 is_transfer = (metode_byr_upper == "TRANSFER") or ("tf" in kode_byr_lower) or ("wdf" in kode_byr_lower)
                 is_nav_general = ("nav" in kode_byr_lower) or ("nav" in first_prod_lower) or ("nav" in pelanggan_str.lower())
 
+                inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
+                raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
+
                 if is_kelapa_gading:
-                    if pelanggan_str and "nav" in pelanggan_str.lower():
+                    if pelanggan_str and "nav" in pelanggan_str.lower() and pelanggan_str.lower() != "nav kelapa gading":
                         customer_name = pelanggan_str
-                    elif pelanggan_str:
-                        customer_name = f"NAV {pelanggan_str}"
                     else:
-                        customer_name = "NAV Kelapa Gading"
+                        # Cocokkan nama cabang dari Report Penjualan Frozen (berdasarkan nominal bruto faktur)
+                        matched_cust = dynamic_frozen_map.get(int(inv_gross_nominal)) or BUILTIN_FROZEN_MAP.get(int(inv_gross_nominal))
+                        if matched_cust:
+                            customer_name = matched_cust
+                        elif pelanggan_str:
+                            customer_name = f"NAV {pelanggan_str}"
+                        else:
+                            customer_name = "NAV Kelapa Gading"
                     transaction_type = "KELAPA_GADING"
                     rekening_label = "Rek PT"
 
@@ -618,9 +690,6 @@ def execute_process_file():
                     customer_name = pelanggan_str or first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
                     transaction_type = "GENERAL"
                     rekening_label = "Rek PT"
-
-                inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
-                raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
 
                 if transaction_type == "NAV_DEPOK":
                     disc_formula_str = f"=J{curr_row}*20%"

@@ -71,6 +71,32 @@ def is_kelapa_gading_struk(items):
             return True
     return False
 
+BUILTIN_FROZEN_MAP = {
+    880000: 'NAV Buah Batu Bandung',
+    1490000: 'NAV Citilink Bandung',
+    1454500: 'NAV Piset Bandung',
+    3550000: 'NAV Citraland',
+    2387500: 'NAV Artha Gading',
+    2055000: 'NAV Bogor',
+    405000: 'NAV Buah Batu Bandung',
+    2190000: 'NAV Dago Bandung',
+    810000: 'NAV Citilink Bandung',
+    2500000: 'NAV Piset Bandung',
+    862500: 'NAV Metro Bandung',
+    1950000: 'NAV Blok M',
+    321500: 'NAV Artha Gading',
+    105000: 'NAV Citraland',
+    1865000: 'NAV Artha Gading',
+    2635000: 'NAV Citraland',
+    1820000: 'NAV Bogor',
+    1130000: 'NAV Buah Batu Bandung',
+    2454500: 'NAV Citilink Bandung',
+    2645000: 'NAV Piset Bandung',
+    482500: 'NAV Metro Bandung',
+    1242500: 'NAV Artha Gading',
+    333000: 'NAV Citraland'
+}
+
 def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
     print(f"[*] Membaca file mentah: {file_mentah}")
     wb_raw = openpyxl.load_workbook(file_mentah, data_only=True)
@@ -216,8 +242,13 @@ def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
             is_transfer = (metode_byr == "TRANSFER") or ("tf" in kode_byr)
             is_nav = ("nav" in kode_byr) or ("nav" in first_prod) or ("nav" in pelanggan_raw.lower())
 
+            inv_gross_nominal = sum(float(it.get("qty", 1)) * float(it.get("harga_satuan", 0)) for it in items)
+
             if is_kg:
-                customer_name = pelanggan_raw if ("nav" in pelanggan_raw.lower()) else (f"NAV {pelanggan_raw}" if pelanggan_raw else "NAV Kelapa Gading")
+                if pelanggan_raw and "nav" in pelanggan_raw.lower() and pelanggan_raw.lower() != "nav kelapa gading":
+                    customer_name = pelanggan_raw
+                else:
+                    customer_name = BUILTIN_FROZEN_MAP.get(int(inv_gross_nominal), (f"NAV {pelanggan_raw}" if pelanggan_raw else "NAV Kelapa Gading"))
             elif is_semanggi:
                 customer_name = "Mall Semanggi"
             elif is_cash:
