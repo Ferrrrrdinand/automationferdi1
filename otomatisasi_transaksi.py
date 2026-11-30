@@ -1,10 +1,13 @@
 """
-Script Otomatisasi Rekap Transaksi Kasir POS ke Format Master Laporan Bulanan (WDF)
 ===================================================================================
+FERNOVA SYSTEM — Otomatisasi Rekap POS WDF & Frozen Intelligence Engine (CLI & Core)
+===================================================================================
+Versi: FERNOVA v2.5
 Fungsi:
 1. Membaca file mentah export POS kasir (contoh: Riwayat Transaksi-*.xlsx).
 2. Mengelompokkan item per nomor transaksi (No. Struk).
-3. Mengisi data transaksi ke format master bulanan lengkap dengan rumus Excel:
+3. Mendeteksi transaksi Frozen Kelapa Gading & memetakan cabang NAV otomatis.
+4. Mengisi data transaksi ke format master bulanan lengkap dengan rumus Excel:
    - Kolom I: Harga (Qty * Harga Satuan)
    - Kolom J: Gross Sales (=SUM(I...:I...)) hanya pada baris pertama faktur
    - Kolom K: Diskon (misal =J...*20% untuk NAV)
@@ -12,7 +15,7 @@ Fungsi:
    - Kolom M: Net Sales (=J...-K...+L...)
    - Kolom O/P/Q/R: Alokasi dana masuk rekening (Tunai, BCA, Rek PT, Mandiri/BRI)
    - Kolom S: Potongan admin online (jika ada)
-4. Membuat baris TOTAL bulanan di baris ke-5 dengan rumus =SUM(...)
+5. Membuat baris TOTAL bulanan di baris ke-5 dengan rumus =SUM(...)
 """
 
 import os
@@ -128,7 +131,7 @@ BUILTIN_FROZEN_NOV_MAP = {
 }
 
 def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
-    print(f"[*] Membaca file mentah: {file_mentah}")
+    print(f"[*] [FERNOVA SYSTEM] Membaca file mentah: {file_mentah}")
     wb_raw = openpyxl.load_workbook(file_mentah, data_only=True)
     ws_raw = wb_raw.active
 

@@ -1,43 +1,40 @@
-# Aplikasi Otomatisasi Rekap POS ke Google Spreadsheet
+# ⚡ FERNOVA SYSTEM — POS & Financial Automation Engine
 
-Aplikasi web berbasis Python (Flask) untuk mengolah file export kasir POS secara otomatis ke format Master Google Spreadsheet lengkap dengan rumus formula (`SUM`, diskon, pajak, alokasi rekening).
+Sistem otomasi keuangan dan rekonsiliasi data kasir POS terintegrasi berbasis Python (Flask), Google Apps Script, dan Cloud Deployment (Vercel).
 
-## 🚀 Cara Menjalankan
-
-Cukup **klik ganda (double click)** file:
-`start_web.bat`
-
-Atau melalui terminal/PowerShell:
-```powershell
-python app.py
-```
-Aplikasi web akan otomatis terbuka di browser pada alamat:
-`http://127.0.0.1:5000`
+FERNOVA dirancang khusus untuk memproses export kasir POS mentah menjadi format Master Google Spreadsheet lengkap dengan rumus formula presisi (`SUM`, diskon outlet, pajak PB1, alokasi rekening multi-bank) serta **Sistem Pencocokan Otomatis Transaksi Frozen Kelapa Gading ke Cabang NAV**.
 
 ---
 
-## 📋 Fitur Utama
-1. **Drag & Drop Upload:** Cukup seret file Excel mentah kasir (`Riwayat Transaksi-*.xlsx`).
-2. **Pilihan Target Sheet:** Pilih bulan tujuan (`Nov`, `Des`, `Jan`, dst.).
-3. **Kalkulasi Rumus Lengkap:**
+## 🚀 Live Demo & Akses Web
+- **Vercel Production:** [automationferdi1.vercel.app](https://automationferdi1.vercel.app)
+- **Local Dev Server:** `http://127.0.0.1:5000` (Jalankan via `python app.py` atau `start_web.bat`)
+
+---
+
+## ❄️ Modul Unggulan FERNOVA
+1. **FERNOVA Frozen & Branch Intelligence Engine:**
+   - Otomatis memindai item berawalan `Frozen` dan outlet `Kelapa Gading`.
+   - Menghitung total bruto faktur dan mencocokkannya ke database *Report Penjualan Frozen* (Nov & Okt) untuk memetakan nama cabang NAV asli (`NAV Blok M`, `NAV Citraland`, `NAV Artha Gading`, dll).
+   - Menempatkan transaksi Kelapa Gading di bagian bawah setelah 3 baris pemisah kosong secara rapi dan kronologis.
+2. **Kalkulasi Rumus Excel Presisi:**
    - Subtotal per struk (`=SUM(I...:I...)`)
-   - Diskon NAV 20% (`=J...*20%`)
-   - Pajak PB1 10% (`=J...*10%`) untuk Non-NAV
-   - Penjualan Bersih (`=J...-K...+L...`)
-   - Pemisahan Dana Tunai (O), Rek BCA (P), Rek PT (Q)
+   - Diskon NAV 20% (`=J...*20%`), Semanggi 25% (`=J...*25%`)
+   - Pajak PB1 10% (`=J...*10%`) untuk Non-NAV/Cash/Transfer
+   - Net Sales (`=J...-K...+L...`)
+   - Alokasi otomatis: Dana Tunai (O), Rek BCA (P), Rek PT (Q), Admin Semanggi (S & R)
    - Baris Total Bulanan di Baris 5 (`=SUM(...)`)
-4. **Download Excel:** Mengunduh file `.xlsx` siap pakai dengan seluruh formula aktif.
-5. **Kirim Langsung ke Google Spreadsheet:** Sinkronisasi online via Google Apps Script Webhook.
+3. **Pencegahan Error & Multi-File Upload:**
+   - Mendukung pemilihan beberapa file sekaligus (misal file POS Depok + Kelapa Gading).
+   - Validasi webhook pintar: auto-routing pencegah *HTTP 405 Method Not Allowed*.
 
 ---
 
-## 🔗 Panduan Kirim Langsung ke Google Sheets (1 Menit Setup)
-1. Buka Google Spreadsheet Anda.
+## 🔗 Panduan Sinkronisasi Google Sheets (1 Menit Setup)
+1. Buka Google Spreadsheet Master Anda.
 2. Klik menu **Extensions** (Ekstensi) > **Apps Script**.
-3. Hapus kode bawaan, lalu copy-paste seluruh isi file `google_apps_script.js`.
-4. Klik **Deploy** (Terapkan) > **New deployment** (Penerapan baru).
-5. Pilih type **Web app**:
+3. Tempelkan seluruh isi file `google_apps_script.js`.
+4. Klik **Deploy** > **New deployment** > Pilih **Web app**:
    - *Execute as:* **Me**
    - *Who has access:* **Anyone**
-6. Klik **Deploy**, beri izin Google jika diminta, lalu salin **Web App URL**-nya.
-7. Tempelkan URL tersebut ke tombol *"Kirim Langsung ke Google Sheets"* di web aplikasi.
+5. Klik **Deploy**, salin **Web App URL**-nya, lalu gunakan di web FERNOVA.

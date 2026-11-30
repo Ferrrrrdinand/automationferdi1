@@ -1,17 +1,19 @@
 /**
- * GOOGLE APPS SCRIPT: PUSH OTOMATIS KE SPREADSHEET WDF
  * ====================================================
+ * FERNOVA SYSTEM — PUSH OTOMATIS KE SPREADSHEET WDF
+ * ====================================================
+ * Versi: FERNOVA v2.5 (POS Rekap & Frozen Intelligence)
  * Cara Pasang:
  * 1. Di Google Spreadsheet Anda, klik menu "Extensions" (Ekstensi) > "Apps Script".
  * 2. Hapus semua kode default, lalu tempelkan (paste) seluruh kode di bawah ini.
  * 3. Klik tombol "Deploy" (Terapkan) di pojok kanan atas > "New deployment" (Penerapan baru).
  * 4. Pada jenis penerapan (Select type), pilih "Web app".
  * 5. Setelan:
- *    - Description: "Sinkronisasi Rekap POS WDF"
+ *    - Description: "FERNOVA SYSTEM — Sinkronisasi Rekap POS WDF"
  *    - Execute as: "Me" (Email Google Anda)
  *    - Who has access: "Anyone" (Siapa saja)
  * 6. Klik "Deploy", beri izin akses Google jika diminta.
- * 7. Salin "Web App URL" yang diberikan, lalu paste ke Web Aplikasi di http://localhost:5000!
+ * 7. Salin "Web App URL" yang diberikan, lalu paste ke Web Aplikasi FERNOVA!
  */
 
 function doPost(e) {
@@ -95,7 +97,7 @@ function doPost(e) {
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "success",
-      message: "Berhasil menulis " + numRows + " baris ke sheet " + targetSheetName
+      message: "[FERNOVA SYSTEM] Berhasil menulis " + numRows + " baris ke sheet " + targetSheetName
     })).setMimeType(ContentService.MimeType.JSON);
 
   } catch (err) {

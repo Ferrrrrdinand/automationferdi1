@@ -29,9 +29,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Otomatisasi Rekap POS ke Google Spreadsheet</title>
+  <title>FERNOVA SYSTEM — Otomatisasi POS, Frozen & Rekap Bulanan</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
   </style>
@@ -41,12 +41,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
     <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
       <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-md shadow-indigo-100">
-          W
+        <div class="w-10 h-10 bg-gradient-to-tr from-indigo-600 via-indigo-700 to-violet-600 rounded-xl flex items-center justify-center text-white font-black text-xl shadow-md shadow-indigo-200 tracking-wider">
+          F
         </div>
         <div>
-          <h1 class="font-bold text-lg text-slate-900 leading-tight">Otomatisasi Rekap POS WDF</h1>
-          <p class="text-xs text-slate-500">Mendukung WDF Depok, Kelapa Gading (Frozen), Semanggi & Multi-File</p>
+          <div class="flex items-center space-x-2">
+            <h1 class="font-black text-lg text-slate-900 leading-tight tracking-tight">FERNOVA SYSTEM</h1>
+            <span class="px-1.5 py-0.5 text-[10px] font-extrabold bg-indigo-100 text-indigo-700 rounded uppercase tracking-wider">v2.5</span>
+          </div>
+          <p class="text-xs text-slate-500">Sistem Otomatisasi POS Kasir, Rekap Bulanan & Frozen Intelligence</p>
         </div>
       </div>
       <div class="flex items-center space-x-2">
@@ -69,11 +72,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <p class="text-sm text-slate-500">Bisa upload 1 file outlet atau pilih beberapa file sekaligus (Depok + Kelapa Gading / Frozen) untuk digabungkan otomatis.</p>
       </div>
 
-      <!-- Banner Sistem Frozen Kelapa Gading -->
-      <div class="max-w-xl mx-auto mb-6 p-4 rounded-xl bg-gradient-to-r from-sky-50 to-indigo-50 border border-sky-200 flex items-start space-x-3 text-left">
+      <!-- Banner Sistem Frozen Kelapa Gading FERNOVA -->
+      <div class="max-w-xl mx-auto mb-6 p-4 rounded-xl bg-gradient-to-r from-sky-50 via-indigo-50/50 to-purple-50/30 border border-sky-200 flex items-start space-x-3 text-left">
         <div class="text-2xl">❄️</div>
         <div class="text-xs text-slate-700 leading-relaxed">
-          <span class="font-bold text-sky-950 block text-sm mb-1">Sistem Otomatisasi Frozen & Kelapa Gading</span>
+          <span class="font-bold text-indigo-950 block text-sm mb-1">FERNOVA Frozen & Branch Intelligence Engine</span>
           Sistem secara cerdas memeriksa seluruh produk berawalan <strong>Frozen</strong> atau transaksi <strong>Kelapa Gading</strong>, mencocokkan total bruto per faktur ke ledger <em>Report Penjualan Frozen</em> (Nov & Okt) untuk memetakan nama cabang NAV asli (seperti <em>NAV Blok M, NAV Citraland, NAV Artha Gading, NAV Buah Batu Bandung</em>, dll). Transaksi Kelapa Gading ditaruh rapi di bawah dengan 3 baris pemisah kosong.
         </div>
       </div>
@@ -238,6 +241,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
       </div>
     </div>
+
+    <footer class="pt-8 pb-12 text-center text-xs text-slate-400 border-t border-slate-200 mt-12 space-y-2">
+      <div class="flex items-center justify-center space-x-2">
+        <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+        <span class="font-black text-slate-800 tracking-wider">FERNOVA SYSTEM</span>
+        <span>•</span>
+        <span class="text-slate-500 font-medium">Financial & POS Intelligence Ecosystem</span>
+      </div>
+      <p class="text-[11px] text-slate-400">© 2026 FERNOVA System. Developed for WDF Financial & POS Automation.</p>
+    </footer>
 
   </main>
 
@@ -415,7 +428,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         btnText.textContent = 'Kirim Sekarang';
 
         if (resp.ok && res.status === 'success') {
-          alert('Berhasil! Seluruh data transaksi dan rumusnya sudah otomatis masuk ke Google Spreadsheet Anda!');
+          alert('FERNOVA SYSTEM: Berhasil! Seluruh data transaksi dan rumusnya sudah otomatis masuk ke Google Spreadsheet Anda!');
           syncModal.classList.add('hidden');
         } else {
           alert('Gagal mengirim ke Google Sheets: ' + (res.message || res.error || 'Unknown error'));
@@ -933,7 +946,7 @@ def execute_process_file():
             max_len = max(len(str(cell.value or "")) for cell in col[:15])
             ws_out.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
-        output_filename = f"Rekap_{target_sheet}_{batch_id}.xlsx"
+        output_filename = f"FERNOVA_Rekap_{target_sheet}_{batch_id}.xlsx"
         output_filepath = os.path.join(EXPORT_DIR, output_filename)
         wb_out.save(output_filepath)
 
