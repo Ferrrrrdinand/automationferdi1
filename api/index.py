@@ -41,13 +41,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
         <div>
           <h1 class="font-bold text-lg text-slate-900 leading-tight">Otomatisasi Rekap POS WDF</h1>
-          <p class="text-xs text-slate-500">100% Otomatis: Deteksi Diskon, Pajak, dan Rekening Bank</p>
+          <p class="text-xs text-slate-500">Mendukung WDF Depok, Kelapa Gading, Semanggi & Multi-File</p>
         </div>
       </div>
       <div class="flex items-center space-x-2">
         <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
           <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-          Auto-Detection Aktif
+          Auto-Detection & Multi-File Aktif
         </span>
       </div>
     </div>
@@ -57,20 +57,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     
     <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm">
       <div class="max-w-xl mx-auto text-center space-y-2 mb-6">
-        <h2 class="text-2xl font-bold text-slate-900">Upload File Riwayat Transaksi</h2>
-        <p class="text-sm text-slate-500">Sistem akan otomatis mendeteksi outlet, tipe pembayaran, diskon NAV/Semanggi, pajak, dan rekening penampung.</p>
+        <h2 class="text-2xl font-bold text-slate-900">Upload File Riwayat Transaksi Kasir</h2>
+        <p class="text-sm text-slate-500">Bisa upload 1 file outlet atau pilih beberapa file sekaligus (misal Depok + Kelapa Gading) untuk digabungkan otomatis.</p>
       </div>
 
       <form id="uploadForm" class="max-w-xl mx-auto space-y-5">
         <div id="dropZone" class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/30 hover:bg-indigo-50/60 rounded-2xl p-8 text-center transition cursor-pointer">
-          <input type="file" id="fileInput" name="file" accept=".xlsx" class="hidden">
+          <input type="file" id="fileInput" name="file" accept=".xlsx" multiple class="hidden">
           <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3 shadow-inner">
             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
           <p id="fileNameDisplay" class="font-semibold text-slate-700 text-base">Klik untuk memilih file Excel atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1">File Riwayat Transaksi .xlsx dari kasir POS</p>
+          <p class="text-xs text-slate-400 mt-1">Bisa pilih 1 file atau lebih dari 1 file sekaligus (.xlsx)</p>
         </div>
 
         <div>
@@ -89,7 +89,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <option value="Agust">Agust (Agustus)</option>
             <option value="Sept">Sept (September)</option>
           </select>
-          <p class="text-[11px] text-slate-400 mt-1">Diskon, pajak, dan rekening bank dihitung otomatis berdasarkan jenis transaksi.</p>
+          <p class="text-[11px] text-slate-400 mt-1">Diskon, pajak, dan rekening bank dihitung otomatis berdasarkan jenis transaksi dan outlet.</p>
         </div>
 
         <button type="submit" id="btnProses" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center space-x-2">
@@ -100,7 +100,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <div id="loadingState" class="hidden text-center py-10">
       <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-indigo-500 border-t-transparent"></div>
-      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memeriksa perbedaan transaksi & menyusun formula...</p>
+      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memeriksa outlet & menyusun formula otomatis...</p>
     </div>
 
     <div id="resultSection" class="hidden space-y-6">
@@ -222,6 +222,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     const loadingState = document.getElementById('loadingState');
     const resultSection = document.getElementById('resultSection');
 
+    function updateFileNames(files) {
+      if (files.length === 1) {
+        fileNameDisplay.textContent = files[0].name;
+      } else if (files.length > 1) {
+        fileNameDisplay.textContent = `${files.length} file dipilih: ` + Array.from(files).map(f => f.name).join(', ');
+      }
+    }
+
     dropZone.addEventListener('click', () => fileInput.click());
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-indigo-100/60'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-indigo-100/60'));
@@ -230,24 +238,29 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       dropZone.classList.remove('bg-indigo-100/60');
       if (e.dataTransfer.files.length > 0) {
         fileInput.files = e.dataTransfer.files;
-        fileNameDisplay.textContent = e.dataTransfer.files[0].name;
+        updateFileNames(e.dataTransfer.files);
       }
     });
 
     fileInput.addEventListener('change', () => {
       if (fileInput.files.length > 0) {
-        fileNameDisplay.textContent = fileInput.files[0].name;
+        updateFileNames(fileInput.files);
       }
     });
 
     uploadForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!fileInput.files.length) {
-        alert('Silakan pilih file Excel terlebih dahulu!');
+        alert('Silakan pilih minimal satu file Excel!');
         return;
       }
 
-      const formData = new FormData(uploadForm);
+      const formData = new FormData();
+      for (let i = 0; i < fileInput.files.length; i++) {
+        formData.append('file', fileInput.files[i]);
+      }
+      formData.append('sheet_name', document.getElementById('sheetName').value);
+
       loadingState.classList.remove('hidden');
       resultSection.classList.add('hidden');
 
@@ -363,70 +376,71 @@ def index():
 @app.route("/api/process", methods=["POST"])
 @app.route("/process", methods=["POST"])
 def process_file():
-    if "file" not in request.files:
+    uploaded_files = request.files.getlist("file")
+    if not uploaded_files or uploaded_files[0].filename == "":
         return jsonify({"error": "File tidak ditemukan dalam request"}), 400
-    
-    file = request.files["file"]
-    if file.filename == "":
-        return jsonify({"error": "Nama file kosong"}), 400
 
     target_sheet = request.form.get("sheet_name", "Nov").strip()
-
     batch_id = str(uuid.uuid4())[:8]
-    raw_path = os.path.join(UPLOAD_DIR, f"{batch_id}_{file.filename}")
-    file.save(raw_path)
+
+    orders = defaultdict(list)
+    order_order = []
 
     try:
-        wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
-        ws_raw = wb_raw.active
-
-        headers = {}
-        for col in range(1, ws_raw.max_column + 1):
-            val = ws_raw.cell(row=1, column=col).value
-            if val:
-                headers[str(val).strip()] = col
-
-        col_struk    = headers.get("No. Struk", 1)
-        col_tanggal  = headers.get("Tanggal", 2)
-        col_jam      = headers.get("Jam", 3)
-        col_outlet   = headers.get("Nama Outlet", 4)
-        col_pelanggan= headers.get("Nama Pelanggan", 6)
-        col_produk   = headers.get("Produk", 7)
-        col_qty      = headers.get("Jumlah Produk", 9)
-        col_harga    = headers.get("Harga Per Produk", 11)
-        col_disc_p   = headers.get("Diskon Produk", 14)
-        col_disc_t   = headers.get("Diskon Transaksi", 16)
-        col_tax      = headers.get("Pajak", 20)
-        col_kode_byr = headers.get("Kode Pembayaran", 23)
-        col_metode   = headers.get("Metode Pembayaran", 24)
-
-        orders = defaultdict(list)
-        order_order = []
-
-        for r in range(2, ws_raw.max_row + 1):
-            struk = ws_raw.cell(row=r, column=col_struk).value
-            if not struk:
+        for file in uploaded_files:
+            if not file.filename:
                 continue
-            struk = str(struk).strip()
-            if struk not in orders:
-                order_order.append(struk)
+            raw_path = os.path.join(UPLOAD_DIR, f"{batch_id}_{file.filename}")
+            file.save(raw_path)
 
-            row_data = {
-                "struk": struk,
-                "tanggal": str(ws_raw.cell(row=r, column=col_tanggal).value or ""),
-                "jam": str(ws_raw.cell(row=r, column=col_jam).value or ""),
-                "outlet": str(ws_raw.cell(row=r, column=col_outlet).value or "WDF DEPOK").strip(),
-                "pelanggan": str(ws_raw.cell(row=r, column=col_pelanggan).value or "").strip(),
-                "produk": str(ws_raw.cell(row=r, column=col_produk).value or "").strip(),
-                "qty": float(ws_raw.cell(row=r, column=col_qty).value or 1),
-                "harga_satuan": float(ws_raw.cell(row=r, column=col_harga).value or 0),
-                "disc_produk": float(ws_raw.cell(row=r, column=col_disc_p).value or 0),
-                "disc_transaksi": float(ws_raw.cell(row=r, column=col_disc_t).value or 0),
-                "raw_pajak": float(ws_raw.cell(row=r, column=col_tax).value or 0),
-                "kode_bayar": str(ws_raw.cell(row=r, column=col_kode_byr).value or "").strip(),
-                "metode_bayar": str(ws_raw.cell(row=r, column=col_metode).value or "").strip()
-            }
-            orders[struk].append(row_data)
+            wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
+            ws_raw = wb_raw.active
+
+            headers = {}
+            for col in range(1, ws_raw.max_column + 1):
+                val = ws_raw.cell(row=1, column=col).value
+                if val:
+                    headers[str(val).strip()] = col
+
+            col_struk    = headers.get("No. Struk", 1)
+            col_tanggal  = headers.get("Tanggal", 2)
+            col_jam      = headers.get("Jam", 3)
+            col_outlet   = headers.get("Nama Outlet", 4)
+            col_pelanggan= headers.get("Nama Pelanggan", 6)
+            col_produk   = headers.get("Produk", 7)
+            col_qty      = headers.get("Jumlah Produk", 9)
+            col_harga    = headers.get("Harga Per Produk", 11)
+            col_disc_p   = headers.get("Diskon Produk", 14)
+            col_disc_t   = headers.get("Diskon Transaksi", 16)
+            col_tax      = headers.get("Pajak", 20)
+            col_kode_byr = headers.get("Kode Pembayaran", 23)
+            col_metode   = headers.get("Metode Pembayaran", 24)
+
+            for r in range(2, ws_raw.max_row + 1):
+                struk = ws_raw.cell(row=r, column=col_struk).value
+                if not struk:
+                    continue
+                struk = str(struk).strip()
+                if struk not in orders:
+                    order_order.append(struk)
+
+                outlet_val = str(ws_raw.cell(row=r, column=col_outlet).value or "WDF DEPOK").strip()
+                row_data = {
+                    "struk": struk,
+                    "tanggal": str(ws_raw.cell(row=r, column=col_tanggal).value or ""),
+                    "jam": str(ws_raw.cell(row=r, column=col_jam).value or ""),
+                    "outlet": outlet_val,
+                    "pelanggan": str(ws_raw.cell(row=r, column=col_pelanggan).value or "").strip(),
+                    "produk": str(ws_raw.cell(row=r, column=col_produk).value or "").strip(),
+                    "qty": float(ws_raw.cell(row=r, column=col_qty).value or 1),
+                    "harga_satuan": float(ws_raw.cell(row=r, column=col_harga).value or 0),
+                    "disc_produk": float(ws_raw.cell(row=r, column=col_disc_p).value or 0),
+                    "disc_transaksi": float(ws_raw.cell(row=r, column=col_disc_t).value or 0),
+                    "raw_pajak": float(ws_raw.cell(row=r, column=col_tax).value or 0),
+                    "kode_bayar": str(ws_raw.cell(row=r, column=col_kode_byr).value or "").strip(),
+                    "metode_bayar": str(ws_raw.cell(row=r, column=col_metode).value or "").strip()
+                }
+                orders[struk].append(row_data)
 
         wb_out = openpyxl.Workbook()
         ws_out = wb_out.active
@@ -485,73 +499,86 @@ def process_file():
             pelanggan_str = first_item["pelanggan"]
             first_prod_lower = first_item["produk"].lower()
 
-            # -------------------------------------------------------------
-            # ATURAN BISNIS LENGKAP & OTOMATIS BERDASARKAN HASIL AUDIT MASTER
-            # -------------------------------------------------------------
-            # 1. Identifikasi Customer & Tipe Transaksi
-            is_cash = (metode_byr_upper == "CASH") or ("cash" in kode_byr_lower)
-            is_transfer = (metode_byr_upper == "TRANSFER") or ("tf" in kode_byr_lower) or ("wdf" in kode_byr_lower)
+            # -------------------------------------------------------------------------
+            # LOGIKA OTOMATIS: DETEKSI KELAPA GADING, DEPOK, SEMANGGI, CASH & TRANSFER
+            # -------------------------------------------------------------------------
+            is_kelapa_gading = ("KELAPA GADING" in outlet_upper) or ("frozen" in first_prod_lower)
             is_semanggi = ("SEMANGGI" in outlet_upper) or ("mall semanggi" in pelanggan_str.lower())
             is_bali = ("BALI" in outlet_upper)
+            is_cash = (metode_byr_upper == "CASH") or ("cash" in kode_byr_lower)
+            is_transfer = (metode_byr_upper == "TRANSFER") or ("tf" in kode_byr_lower) or ("wdf" in kode_byr_lower)
+            is_nav_general = ("nav" in kode_byr_lower) or ("nav" in first_prod_lower) or ("nav" in pelanggan_str.lower())
 
-            # Transaksi NAV
-            is_nav = ("nav" in kode_byr_lower) or ("nav" in first_prod_lower) or ("nav" in pelanggan_str.lower())
+            if is_kelapa_gading:
+                # WDF KELAPA GADING: Produk frozen ke cabang NAV
+                # Jika ada nama pelanggan spesifik (misal NAV Artha Gading, NAV Citraland), gunakan itu.
+                # Jika kosong, gunakan 'NAV Kelapa Gading'.
+                if pelanggan_str and "nav" in pelanggan_str.lower():
+                    customer_name = pelanggan_str
+                elif pelanggan_str:
+                    customer_name = f"NAV {pelanggan_str}"
+                else:
+                    customer_name = "NAV Kelapa Gading"
+                transaction_type = "KELAPA_GADING"
+                rekening_label = "Rek PT"
 
-            if is_semanggi:
+            elif is_semanggi:
                 customer_name = "Mall Semanggi"
                 transaction_type = "MALL_SEMANGGI"
                 rekening_label = "Rek BRI/Mandiri"
+
             elif is_bali:
                 customer_name = "Bu Vivi Sovia"
                 transaction_type = "BALI"
                 rekening_label = "Rek BCA"
+
             elif is_cash:
                 customer_name = "CASH"
                 transaction_type = "CASH"
                 rekening_label = "Dana Tunai"
+
             elif is_transfer:
                 customer_name = "TRANSFER"
                 transaction_type = "TRANSFER"
                 rekening_label = "Rek BCA"
-            elif is_nav:
-                # Cek apakah cabang NAV spesifik tercantum (misal di Kelapa Gading: NAV Citilink, NAV Dago, dll)
-                if pelanggan_str and "nav" in pelanggan_str.lower():
-                    customer_name = pelanggan_str
-                elif "DEPOK" in outlet_upper:
-                    customer_name = "NAV Depok"
-                else:
-                    customer_name = f"NAV {outlet_str.replace('WDF', '').strip()}"
-                
-                # Khusus NAV Depok dapat diskon 20%, NAV cabang lain di frozen Kelapa Gading diskon 0%
-                if "DEPOK" in outlet_upper or customer_name == "NAV Depok":
-                    transaction_type = "NAV_DEPOK"
-                else:
-                    transaction_type = "NAV_OTHER"
+
+            elif is_nav_general or ("DEPOK" in outlet_upper):
+                customer_name = "NAV Depok"
+                transaction_type = "NAV_DEPOK"
                 rekening_label = "Rek PT"
+
             else:
                 customer_name = pelanggan_str or first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
                 transaction_type = "GENERAL"
                 rekening_label = "Rek PT"
 
-            # -------------------------------------------------------------
-            # 2. Kalkulasi Gross, Disc, Tax, dan Alokasi Rekening
-            # -------------------------------------------------------------
+            # -------------------------------------------------------------------------
+            # FORMULA DISKON, PAJAK, DAN NET SALES
+            # -------------------------------------------------------------------------
             inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
             raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
 
-            # Logika Diskon & Pajak
             if transaction_type == "NAV_DEPOK":
                 disc_formula_str = f"=J{curr_row}*20%"
                 inv_disc_nominal = inv_gross_nominal * 0.20
                 tax_formula_str = "0"
                 inv_tax_nominal = 0.0
+
             elif transaction_type == "MALL_SEMANGGI":
                 disc_formula_str = f"=J{curr_row}*25%"
                 inv_disc_nominal = inv_gross_nominal * 0.25
                 tax_formula_str = "0"
                 inv_tax_nominal = 0.0
+
+            elif transaction_type == "KELAPA_GADING":
+                # Kelapa Gading (Frozen): Diskon 0%, Pajak 0% (Sesuai Master Sheet Okt baris 295-403)
+                disc_formula_str = "0"
+                inv_disc_nominal = 0.0
+                tax_formula_str = "0"
+                inv_tax_nominal = 0.0
+
             elif transaction_type in ["CASH", "TRANSFER"]:
-                # CASH dan TRANSFER kena Pajak 10%
+                # CASH / TRANSFER: Kena Pajak PB1 10%
                 if raw_explicit_disc > 0:
                     disc_formula_str = str(int(raw_explicit_disc))
                     inv_disc_nominal = raw_explicit_disc
@@ -560,8 +587,8 @@ def process_file():
                     inv_disc_nominal = 0.0
                 tax_formula_str = f"=J{curr_row}*10%"
                 inv_tax_nominal = (inv_gross_nominal - inv_disc_nominal) * 0.10
+
             else:
-                # Transaksi NAV cabang lain / Bali / General
                 disc_formula_str = "0"
                 inv_disc_nominal = 0.0
                 tax_formula_str = "0"
@@ -609,7 +636,7 @@ def process_file():
                     ws_out[f"M{r}"] = formula_net
                     ws_out[f"N{r}"] = item["tanggal"]
 
-                    # Routing ke rekening
+                    # Routing Rekening
                     if transaction_type == "CASH":
                         ws_out[f"O{r}"] = f"=M{r}"
                     elif transaction_type in ["TRANSFER", "BALI"]:
@@ -619,6 +646,7 @@ def process_file():
                         ws_out[f"S{r}"] = admin_formula_str
                         ws_out[f"R{r}"] = f"=M{r}-S{r}"
                     else:
+                        # NAV Depok, Kelapa Gading, dll -> Kolom Q (Rek PT)
                         ws_out[f"Q{r}"] = f"=M{r}"
 
                 row_sync = [
