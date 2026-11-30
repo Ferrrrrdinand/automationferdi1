@@ -12,8 +12,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
-  <!-- Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
     <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
       <div class="flex items-center space-x-3">
         <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-md shadow-indigo-100">
@@ -21,13 +20,13 @@
         </div>
         <div>
           <h1 class="font-bold text-lg text-slate-900 leading-tight">Otomatisasi Rekap POS WDF</h1>
-          <p class="text-xs text-slate-500">Transformasi Data Kasir ke Format Master Google Spreadsheet</p>
+          <p class="text-xs text-slate-500">100% Otomatis: Deteksi Diskon, Pajak, dan Rekening Bank</p>
         </div>
       </div>
       <div class="flex items-center space-x-2">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
           <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-          Sistem Siap
+          Auto-Detection Aktif
         </span>
       </div>
     </div>
@@ -35,71 +34,56 @@
 
   <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
     
-    <!-- Upload Section -->
     <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm">
       <div class="max-w-xl mx-auto text-center space-y-2 mb-6">
         <h2 class="text-2xl font-bold text-slate-900">Upload File Riwayat Transaksi</h2>
-        <p class="text-sm text-slate-500">Pilih atau seret file Excel (.xlsx) hasil export dari sistem kasir POS</p>
+        <p class="text-sm text-slate-500">Sistem akan otomatis mendeteksi outlet, tipe pembayaran, diskon NAV/Semanggi, pajak, dan rekening penampung.</p>
       </div>
 
-      <form id="uploadForm" class="max-w-xl mx-auto space-y-4">
-        <!-- Drag & Drop Zone -->
+      <form id="uploadForm" class="max-w-xl mx-auto space-y-5">
         <div id="dropZone" class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/30 hover:bg-indigo-50/60 rounded-2xl p-8 text-center transition cursor-pointer">
           <input type="file" id="fileInput" name="file" accept=".xlsx" class="hidden">
-          <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3">
+          <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3 shadow-inner">
             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
-          <p id="fileNameDisplay" class="font-semibold text-slate-700 text-base">Klik untuk memilih file atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1">Mendukung format .xlsx (Moka, Pawoon, Olsera, ESB)</p>
+          <p id="fileNameDisplay" class="font-semibold text-slate-700 text-base">Klik untuk memilih file Excel atau tarik ke sini</p>
+          <p class="text-xs text-slate-400 mt-1">File Riwayat Transaksi .xlsx dari kasir POS</p>
         </div>
 
-        <!-- Options Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Target Nama Sheet</label>
-            <select id="sheetName" name="sheet_name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="Nov" selected>Nov (November)</option>
-              <option value="Des">Des (Desember)</option>
-              <option value="Jan">Jan (Januari)</option>
-              <option value="Feb">Feb (Februari)</option>
-              <option value="Mar">Mar (Maret)</option>
-              <option value="April">April</option>
-              <option value="Mei">Mei</option>
-              <option value="Juni">Juni</option>
-              <option value="Juli">Juli</option>
-              <option value="Agust">Agust (Agustus)</option>
-              <option value="Sept">Sept (September)</option>
-              <option value="Okt">Okt (Oktober)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Diskon Khusus NAV</label>
-            <select id="navDiscount" name="nav_discount" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="0.20" selected>20% (Default Standar WDF)</option>
-              <option value="0.25">25%</option>
-              <option value="0.0">Tanpa Diskon (0%)</option>
-            </select>
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Target Nama Sheet di Master</label>
+          <select id="sheetName" name="sheet_name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="Nov" selected>Nov (November)</option>
+            <option value="Okt">Okt (Oktober)</option>
+            <option value="Des">Des (Desember)</option>
+            <option value="Jan">Jan (Januari)</option>
+            <option value="Feb">Feb (Februari)</option>
+            <option value="Mar">Mar (Maret)</option>
+            <option value="April">April</option>
+            <option value="Mei">Mei</option>
+            <option value="Juni">Juni</option>
+            <option value="Juli">Juli</option>
+            <option value="Agust">Agust (Agustus)</option>
+            <option value="Sept">Sept (September)</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">Diskon, pajak, dan rekening bank dihitung otomatis berdasarkan jenis transaksi.</p>
         </div>
 
-        <button type="submit" id="btnProses" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center space-x-2">
+        <button type="submit" id="btnProses" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center space-x-2">
           <span>Olah Data & Buat Rumus Otomatis</span>
         </button>
       </form>
     </div>
 
-    <!-- Loading State -->
     <div id="loadingState" class="hidden text-center py-10">
       <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-indigo-500 border-t-transparent"></div>
-      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memproses data dan menyusun rumus formula...</p>
+      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memeriksa perbedaan transaksi & menyusun formula...</p>
     </div>
 
-    <!-- Results Section -->
     <div id="resultSection" class="hidden space-y-6">
       
-      <!-- Metrics Cards -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <p class="text-xs font-medium text-slate-500">Total Transaksi (Struk)</p>
@@ -119,12 +103,11 @@
         </div>
       </div>
 
-      <!-- Action Panel: Download & Direct Google Sheet Push -->
       <div class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-6 md:p-8 shadow-lg">
         <div class="flex flex-col md:flex-row items-center justify-between gap-6">
           <div class="space-y-1 text-center md:text-left">
-            <h3 class="text-xl font-bold">Data Berhasil Diolah dengan Rumus Formula Lengkap!</h3>
-            <p class="text-sm text-slate-300">File telah dilengkapi rumus =SUM(), =G*H, diskon 20%, pajak 10%, dan alokasi rekening.</p>
+            <h3 class="text-xl font-bold">Hasil Rekap Siap dengan Formula Presisi!</h3>
+            <p class="text-sm text-slate-300">Setiap tipe transaksi telah dipetakan rumus diskon, pajak, dan rekening banknya secara otomatis.</p>
           </div>
           <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
             <a id="btnDownload" href="#" class="w-full sm:w-auto text-center bg-white hover:bg-slate-100 text-slate-900 font-bold px-6 py-3 rounded-xl shadow transition flex items-center justify-center space-x-2">
@@ -143,7 +126,6 @@
         </div>
       </div>
 
-      <!-- Preview Table -->
       <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h4 class="font-bold text-slate-800">Preview Data Hasil Rekap</h4>
@@ -176,7 +158,6 @@
 
     </div>
 
-    <!-- Modal Sync Google Sheets -->
     <div id="syncModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b pb-3">
@@ -185,19 +166,19 @@
         </div>
         
         <p class="text-xs text-slate-500 leading-relaxed">
-          Agar web ini bisa langsung memasukkan data ke Google Spreadsheet Anda tanpa perlu login berulang kali, cukup pasang <b>Google Apps Script Web App</b> (sangat mudah, hanya 1 kali setup).
+          Masukkan Webhook URL dari Google Apps Script untuk langsung mengisikan data dan seluruh rumus ke Google Spreadsheet online Anda.
         </p>
 
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Webhook URL Google Apps Script Anda:</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Webhook URL Google Apps Script:</label>
             <input type="text" id="webhookUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
           </div>
           <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
             <p class="font-semibold text-slate-700">Cara dapatkan Webhook URL (1 Menit):</p>
             <ol class="list-decimal pl-4 space-y-0.5">
               <li>Di Google Spreadsheet Anda, klik <b>Extensions</b> &gt; <b>Apps Script</b>.</li>
-              <li>Salin kode yang kami sediakan, lalu klik <b>Deploy</b> &gt; <b>New Deployment</b> (Type: <i>Web App</i>, Who has access: <i>Anyone</i>).</li>
+              <li>Salin kode di file <code>google_apps_script.js</code>, lalu klik <b>Deploy</b> &gt; <b>New Deployment</b> (Type: <i>Web App</i>, Who has access: <i>Anyone</i>).</li>
               <li>Paste URL-nya ke kolom di atas.</li>
             </ol>
           </div>
@@ -220,7 +201,6 @@
     const loadingState = document.getElementById('loadingState');
     const resultSection = document.getElementById('resultSection');
 
-    // Drag and Drop
     dropZone.addEventListener('click', () => fileInput.click());
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-indigo-100/60'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-indigo-100/60'));
@@ -239,7 +219,6 @@
       }
     });
 
-    // Form Submit
     uploadForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!fileInput.files.length) {
@@ -264,14 +243,12 @@
           return;
         }
 
-        // Render Summary
         document.getElementById('statStruk').textContent = data.summary.total_struk.toLocaleString();
         document.getElementById('statItems').textContent = data.summary.total_items.toLocaleString();
         document.getElementById('statGross').textContent = 'Rp ' + data.summary.total_gross.toLocaleString();
         document.getElementById('statNet').textContent = 'Rp ' + data.summary.total_net.toLocaleString();
         document.getElementById('btnDownload').href = data.download_url;
 
-        // Render Table Preview
         const tbody = document.getElementById('previewTableBody');
         tbody.innerHTML = '';
         data.preview_rows.forEach(row => {
@@ -281,7 +258,7 @@
             <td class="p-3 font-mono text-xs">${row.struk}</td>
             <td class="p-3">${row.tanggal}</td>
             <td class="p-3">${row.outlet}</td>
-            <td class="p-3"><span class="px-2 py-0.5 rounded text-[11px] ${row.customer === 'NAV Depok' ? 'bg-amber-100 text-amber-800' : (row.customer === 'CASH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}">${row.customer}</span></td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[11px] ${row.customer.startsWith('NAV') ? 'bg-amber-100 text-amber-800' : (row.customer === 'CASH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}">${row.customer}</span></td>
             <td class="p-3">${row.produk}</td>
             <td class="p-3 text-right">${row.qty}</td>
             <td class="p-3 text-right">${row.harga_satuan.toLocaleString()}</td>
@@ -304,13 +281,11 @@
       }
     });
 
-    // Modal Control
     const syncModal = document.getElementById('syncModal');
     document.getElementById('btnOpenSyncModal').addEventListener('click', () => syncModal.classList.remove('hidden'));
     document.getElementById('btnCloseModal').addEventListener('click', () => syncModal.classList.add('hidden'));
     document.getElementById('btnCancelModal').addEventListener('click', () => syncModal.classList.add('hidden'));
 
-    // Execute Sync to Google Sheets Webhook
     document.getElementById('btnExecuteSync').addEventListener('click', async () => {
       const url = document.getElementById('webhookUrl').value.trim();
       if (!url) {

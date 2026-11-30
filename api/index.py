@@ -33,7 +33,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
     <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
       <div class="flex items-center space-x-3">
         <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-md shadow-indigo-100">
@@ -41,13 +41,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
         <div>
           <h1 class="font-bold text-lg text-slate-900 leading-tight">Otomatisasi Rekap POS WDF</h1>
-          <p class="text-xs text-slate-500">Transformasi Data Kasir ke Format Master Google Spreadsheet</p>
+          <p class="text-xs text-slate-500">100% Otomatis: Deteksi Diskon, Pajak, dan Rekening Bank</p>
         </div>
       </div>
       <div class="flex items-center space-x-2">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
           <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-          Cloud Online
+          Auto-Detection Aktif
         </span>
       </div>
     </div>
@@ -58,50 +58,41 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm">
       <div class="max-w-xl mx-auto text-center space-y-2 mb-6">
         <h2 class="text-2xl font-bold text-slate-900">Upload File Riwayat Transaksi</h2>
-        <p class="text-sm text-slate-500">Pilih atau seret file Excel (.xlsx) hasil export dari sistem kasir POS</p>
+        <p class="text-sm text-slate-500">Sistem akan otomatis mendeteksi outlet, tipe pembayaran, diskon NAV/Semanggi, pajak, dan rekening penampung.</p>
       </div>
 
-      <form id="uploadForm" class="max-w-xl mx-auto space-y-4">
+      <form id="uploadForm" class="max-w-xl mx-auto space-y-5">
         <div id="dropZone" class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/30 hover:bg-indigo-50/60 rounded-2xl p-8 text-center transition cursor-pointer">
           <input type="file" id="fileInput" name="file" accept=".xlsx" class="hidden">
-          <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3">
+          <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3 shadow-inner">
             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
-          <p id="fileNameDisplay" class="font-semibold text-slate-700 text-base">Klik untuk memilih file atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1">Mendukung format .xlsx (Moka, Pawoon, Olsera, ESB)</p>
+          <p id="fileNameDisplay" class="font-semibold text-slate-700 text-base">Klik untuk memilih file Excel atau tarik ke sini</p>
+          <p class="text-xs text-slate-400 mt-1">File Riwayat Transaksi .xlsx dari kasir POS</p>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Target Nama Sheet</label>
-            <select id="sheetName" name="sheet_name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="Nov" selected>Nov (November)</option>
-              <option value="Des">Des (Desember)</option>
-              <option value="Jan">Jan (Januari)</option>
-              <option value="Feb">Feb (Februari)</option>
-              <option value="Mar">Mar (Maret)</option>
-              <option value="April">April</option>
-              <option value="Mei">Mei</option>
-              <option value="Juni">Juni</option>
-              <option value="Juli">Juli</option>
-              <option value="Agust">Agust (Agustus)</option>
-              <option value="Sept">Sept (September)</option>
-              <option value="Okt">Okt (Oktober)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Diskon Khusus NAV</label>
-            <select id="navDiscount" name="nav_discount" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="0.20" selected>20% (Default Standar WDF)</option>
-              <option value="0.25">25%</option>
-              <option value="0.0">Tanpa Diskon (0%)</option>
-            </select>
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Target Nama Sheet di Master</label>
+          <select id="sheetName" name="sheet_name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="Nov" selected>Nov (November)</option>
+            <option value="Okt">Okt (Oktober)</option>
+            <option value="Des">Des (Desember)</option>
+            <option value="Jan">Jan (Januari)</option>
+            <option value="Feb">Feb (Februari)</option>
+            <option value="Mar">Mar (Maret)</option>
+            <option value="April">April</option>
+            <option value="Mei">Mei</option>
+            <option value="Juni">Juni</option>
+            <option value="Juli">Juli</option>
+            <option value="Agust">Agust (Agustus)</option>
+            <option value="Sept">Sept (September)</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">Diskon, pajak, dan rekening bank dihitung otomatis berdasarkan jenis transaksi.</p>
         </div>
 
-        <button type="submit" id="btnProses" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center space-x-2">
+        <button type="submit" id="btnProses" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center space-x-2">
           <span>Olah Data & Buat Rumus Otomatis</span>
         </button>
       </form>
@@ -109,7 +100,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <div id="loadingState" class="hidden text-center py-10">
       <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-indigo-500 border-t-transparent"></div>
-      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memproses data dan menyusun rumus formula...</p>
+      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memeriksa perbedaan transaksi & menyusun formula...</p>
     </div>
 
     <div id="resultSection" class="hidden space-y-6">
@@ -136,8 +127,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-6 md:p-8 shadow-lg">
         <div class="flex flex-col md:flex-row items-center justify-between gap-6">
           <div class="space-y-1 text-center md:text-left">
-            <h3 class="text-xl font-bold">Data Berhasil Diolah dengan Rumus Formula Lengkap!</h3>
-            <p class="text-sm text-slate-300">File telah dilengkapi rumus =SUM(), =G*H, diskon 20%, pajak 10%, dan alokasi rekening.</p>
+            <h3 class="text-xl font-bold">Hasil Rekap Siap dengan Formula Presisi!</h3>
+            <p class="text-sm text-slate-300">Setiap tipe transaksi telah dipetakan rumus diskon, pajak, dan rekening banknya secara otomatis.</p>
           </div>
           <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
             <a id="btnDownload" href="#" class="w-full sm:w-auto text-center bg-white hover:bg-slate-100 text-slate-900 font-bold px-6 py-3 rounded-xl shadow transition flex items-center justify-center space-x-2">
@@ -196,12 +187,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
         
         <p class="text-xs text-slate-500 leading-relaxed">
-          Agar web ini bisa langsung memasukkan data ke Google Spreadsheet Anda tanpa perlu login berulang kali, cukup pasang <b>Google Apps Script Web App</b> (sangat mudah, hanya 1 kali setup).
+          Masukkan Webhook URL dari Google Apps Script untuk langsung mengisikan data dan seluruh rumus ke Google Spreadsheet online Anda.
         </p>
 
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Webhook URL Google Apps Script Anda:</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Webhook URL Google Apps Script:</label>
             <input type="text" id="webhookUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
           </div>
           <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
@@ -288,7 +279,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <td class="p-3 font-mono text-xs">${row.struk}</td>
             <td class="p-3">${row.tanggal}</td>
             <td class="p-3">${row.outlet}</td>
-            <td class="p-3"><span class="px-2 py-0.5 rounded text-[11px] ${row.customer === 'NAV Depok' ? 'bg-amber-100 text-amber-800' : (row.customer === 'CASH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}">${row.customer}</span></td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[11px] ${row.customer.startsWith('NAV') ? 'bg-amber-100 text-amber-800' : (row.customer === 'CASH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}">${row.customer}</span></td>
             <td class="p-3">${row.produk}</td>
             <td class="p-3 text-right">${row.qty}</td>
             <td class="p-3 text-right">${row.harga_satuan.toLocaleString()}</td>
@@ -362,7 +353,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </html>
 """
 
-# Daftarkan rute homepage untuk semua kemungkinan path di Vercel
 @app.route("/")
 @app.route("/api")
 @app.route("/api/index")
@@ -381,10 +371,6 @@ def process_file():
         return jsonify({"error": "Nama file kosong"}), 400
 
     target_sheet = request.form.get("sheet_name", "Nov").strip()
-    try:
-        nav_discount_rate = float(request.form.get("nav_discount", 0.20))
-    except ValueError:
-        nav_discount_rate = 0.20
 
     batch_id = str(uuid.uuid4())[:8]
     raw_path = os.path.join(UPLOAD_DIR, f"{batch_id}_{file.filename}")
@@ -404,9 +390,13 @@ def process_file():
         col_tanggal  = headers.get("Tanggal", 2)
         col_jam      = headers.get("Jam", 3)
         col_outlet   = headers.get("Nama Outlet", 4)
+        col_pelanggan= headers.get("Nama Pelanggan", 6)
         col_produk   = headers.get("Produk", 7)
         col_qty      = headers.get("Jumlah Produk", 9)
         col_harga    = headers.get("Harga Per Produk", 11)
+        col_disc_p   = headers.get("Diskon Produk", 14)
+        col_disc_t   = headers.get("Diskon Transaksi", 16)
+        col_tax      = headers.get("Pajak", 20)
         col_kode_byr = headers.get("Kode Pembayaran", 23)
         col_metode   = headers.get("Metode Pembayaran", 24)
 
@@ -425,10 +415,14 @@ def process_file():
                 "struk": struk,
                 "tanggal": str(ws_raw.cell(row=r, column=col_tanggal).value or ""),
                 "jam": str(ws_raw.cell(row=r, column=col_jam).value or ""),
-                "outlet": str(ws_raw.cell(row=r, column=col_outlet).value or "WDF DEPOK"),
-                "produk": str(ws_raw.cell(row=r, column=col_produk).value or ""),
+                "outlet": str(ws_raw.cell(row=r, column=col_outlet).value or "WDF DEPOK").strip(),
+                "pelanggan": str(ws_raw.cell(row=r, column=col_pelanggan).value or "").strip(),
+                "produk": str(ws_raw.cell(row=r, column=col_produk).value or "").strip(),
                 "qty": float(ws_raw.cell(row=r, column=col_qty).value or 1),
                 "harga_satuan": float(ws_raw.cell(row=r, column=col_harga).value or 0),
+                "disc_produk": float(ws_raw.cell(row=r, column=col_disc_p).value or 0),
+                "disc_transaksi": float(ws_raw.cell(row=r, column=col_disc_t).value or 0),
+                "raw_pajak": float(ws_raw.cell(row=r, column=col_tax).value or 0),
                 "kode_bayar": str(ws_raw.cell(row=r, column=col_kode_byr).value or "").strip(),
                 "metode_bayar": str(ws_raw.cell(row=r, column=col_metode).value or "").strip()
             }
@@ -484,35 +478,96 @@ def process_file():
             last_row_inv = curr_row + len(items) - 1
 
             first_item = items[0]
-            kode_byr = first_item["kode_bayar"].lower()
-            metode_byr = first_item["metode_bayar"].upper()
+            outlet_str = first_item["outlet"]
+            outlet_upper = outlet_str.upper()
+            kode_byr_lower = first_item["kode_bayar"].lower()
+            metode_byr_upper = first_item["metode_bayar"].upper()
+            pelanggan_str = first_item["pelanggan"]
+            first_prod_lower = first_item["produk"].lower()
 
-            is_nav = ("nav" in kode_byr) or ("nav" in str(first_item["produk"]).lower())
-            is_cash = (metode_byr == "CASH") or ("cash" in kode_byr)
-            is_transfer = (metode_byr == "TRANSFER") or ("tf" in kode_byr)
+            # -------------------------------------------------------------
+            # ATURAN BISNIS LENGKAP & OTOMATIS BERDASARKAN HASIL AUDIT MASTER
+            # -------------------------------------------------------------
+            # 1. Identifikasi Customer & Tipe Transaksi
+            is_cash = (metode_byr_upper == "CASH") or ("cash" in kode_byr_lower)
+            is_transfer = (metode_byr_upper == "TRANSFER") or ("tf" in kode_byr_lower) or ("wdf" in kode_byr_lower)
+            is_semanggi = ("SEMANGGI" in outlet_upper) or ("mall semanggi" in pelanggan_str.lower())
+            is_bali = ("BALI" in outlet_upper)
 
-            if is_nav:
-                customer_name = "NAV Depok"
-                rekening_label = "Rek PT"
+            # Transaksi NAV
+            is_nav = ("nav" in kode_byr_lower) or ("nav" in first_prod_lower) or ("nav" in pelanggan_str.lower())
+
+            if is_semanggi:
+                customer_name = "Mall Semanggi"
+                transaction_type = "MALL_SEMANGGI"
+                rekening_label = "Rek BRI/Mandiri"
+            elif is_bali:
+                customer_name = "Bu Vivi Sovia"
+                transaction_type = "BALI"
+                rekening_label = "Rek BCA"
             elif is_cash:
                 customer_name = "CASH"
+                transaction_type = "CASH"
                 rekening_label = "Dana Tunai"
             elif is_transfer:
                 customer_name = "TRANSFER"
+                transaction_type = "TRANSFER"
                 rekening_label = "Rek BCA"
+            elif is_nav:
+                # Cek apakah cabang NAV spesifik tercantum (misal di Kelapa Gading: NAV Citilink, NAV Dago, dll)
+                if pelanggan_str and "nav" in pelanggan_str.lower():
+                    customer_name = pelanggan_str
+                elif "DEPOK" in outlet_upper:
+                    customer_name = "NAV Depok"
+                else:
+                    customer_name = f"NAV {outlet_str.replace('WDF', '').strip()}"
+                
+                # Khusus NAV Depok dapat diskon 20%, NAV cabang lain di frozen Kelapa Gading diskon 0%
+                if "DEPOK" in outlet_upper or customer_name == "NAV Depok":
+                    transaction_type = "NAV_DEPOK"
+                else:
+                    transaction_type = "NAV_OTHER"
+                rekening_label = "Rek PT"
             else:
-                customer_name = first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
+                customer_name = pelanggan_str or first_item["kode_bayar"] or first_item["metode_bayar"] or "OTHER"
+                transaction_type = "GENERAL"
                 rekening_label = "Rek PT"
 
+            # -------------------------------------------------------------
+            # 2. Kalkulasi Gross, Disc, Tax, dan Alokasi Rekening
+            # -------------------------------------------------------------
             inv_gross_nominal = sum(it["qty"] * it["harga_satuan"] for it in items)
-            if is_nav:
-                inv_disc_nominal = inv_gross_nominal * nav_discount_rate
-                inv_tax_nominal = 0
-            else:
-                inv_disc_nominal = 0
-                inv_tax_nominal = inv_gross_nominal * 0.10
-            inv_net_nominal = inv_gross_nominal - inv_disc_nominal + inv_tax_nominal
+            raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
 
+            # Logika Diskon & Pajak
+            if transaction_type == "NAV_DEPOK":
+                disc_formula_str = f"=J{curr_row}*20%"
+                inv_disc_nominal = inv_gross_nominal * 0.20
+                tax_formula_str = "0"
+                inv_tax_nominal = 0.0
+            elif transaction_type == "MALL_SEMANGGI":
+                disc_formula_str = f"=J{curr_row}*25%"
+                inv_disc_nominal = inv_gross_nominal * 0.25
+                tax_formula_str = "0"
+                inv_tax_nominal = 0.0
+            elif transaction_type in ["CASH", "TRANSFER"]:
+                # CASH dan TRANSFER kena Pajak 10%
+                if raw_explicit_disc > 0:
+                    disc_formula_str = str(int(raw_explicit_disc))
+                    inv_disc_nominal = raw_explicit_disc
+                else:
+                    disc_formula_str = "0"
+                    inv_disc_nominal = 0.0
+                tax_formula_str = f"=J{curr_row}*10%"
+                inv_tax_nominal = (inv_gross_nominal - inv_disc_nominal) * 0.10
+            else:
+                # Transaksi NAV cabang lain / Bali / General
+                disc_formula_str = "0"
+                inv_disc_nominal = 0.0
+                tax_formula_str = "0"
+                inv_tax_nominal = 0.0
+
+            inv_net_nominal = inv_gross_nominal - inv_disc_nominal + inv_tax_nominal
             total_gross_nominal += inv_gross_nominal
             total_net_nominal += inv_net_nominal
 
@@ -532,31 +587,37 @@ def process_file():
                 formula_disc = ""
                 formula_tax = ""
                 formula_net = ""
+                admin_formula_str = ""
 
                 if idx == 0:
                     formula_gross = f"=SUM(I{r})" if first_row_inv == last_row_inv else f"=SUM(I{first_row_inv}:I{last_row_inv})"
                     ws_out[f"J{r}"] = formula_gross
 
-                    if is_nav:
-                        pct_str = f"{int(nav_discount_rate * 100)}%"
-                        formula_disc = f"=J{r}*{pct_str}"
-                        formula_tax = "0"
+                    formula_disc = disc_formula_str
+                    if formula_disc == "0":
+                        ws_out[f"K{r}"] = 0.0
+                    else:
                         ws_out[f"K{r}"] = formula_disc
+
+                    formula_tax = tax_formula_str
+                    if formula_tax == "0":
                         ws_out[f"L{r}"] = 0.0
                     else:
-                        formula_disc = "0"
-                        formula_tax = f"=J{r}*10%"
-                        ws_out[f"K{r}"] = 0.0
                         ws_out[f"L{r}"] = formula_tax
 
                     formula_net = f"=J{r}-K{r}+L{r}"
                     ws_out[f"M{r}"] = formula_net
                     ws_out[f"N{r}"] = item["tanggal"]
 
-                    if is_cash:
+                    # Routing ke rekening
+                    if transaction_type == "CASH":
                         ws_out[f"O{r}"] = f"=M{r}"
-                    elif is_transfer:
+                    elif transaction_type in ["TRANSFER", "BALI"]:
                         ws_out[f"P{r}"] = f"=M{r}"
+                    elif transaction_type == "MALL_SEMANGGI":
+                        admin_formula_str = f"=(M{r}*25%)+(M{r}*0.781%)"
+                        ws_out[f"S{r}"] = admin_formula_str
+                        ws_out[f"R{r}"] = f"=M{r}-S{r}"
                     else:
                         ws_out[f"Q{r}"] = f"=M{r}"
 
@@ -569,10 +630,12 @@ def process_file():
                     formula_tax if idx == 0 else "",
                     formula_net if idx == 0 else "",
                     item["tanggal"] if idx == 0 else "",
-                    f"=M{r}" if (idx == 0 and is_cash) else "",
-                    f"=M{r}" if (idx == 0 and is_transfer) else "",
-                    f"=M{r}" if (idx == 0 and not is_cash and not is_transfer) else "",
-                    "", "", ""
+                    f"=M{r}" if (idx == 0 and transaction_type == "CASH") else "",
+                    f"=M{r}" if (idx == 0 and transaction_type in ["TRANSFER", "BALI"]) else "",
+                    f"=M{r}" if (idx == 0 and transaction_type not in ["CASH", "TRANSFER", "BALI", "MALL_SEMANGGI"]) else "",
+                    f"=M{r}-S{r}" if (idx == 0 and transaction_type == "MALL_SEMANGGI") else "",
+                    admin_formula_str if idx == 0 else "",
+                    ""
                 ]
                 raw_rows_for_sync.append(row_sync)
 
@@ -588,8 +651,8 @@ def process_file():
                         "harga_satuan": item["harga_satuan"],
                         "formula_harga": f"=G{r}*H{r}",
                         "formula_gross": formula_gross,
-                        "formula_disc": formula_disc,
-                        "formula_tax": formula_tax,
+                        "formula_disc": formula_disc if formula_disc != "0" else "0",
+                        "formula_tax": formula_tax if formula_tax != "0" else "0",
                         "formula_net": formula_net,
                         "rekening": rekening_label if idx == 0 else ""
                     })
@@ -685,7 +748,6 @@ def sync_google_sheets():
     except Exception as e:
         return jsonify({"error": f"Gagal menghubungi Google Apps Script: {str(e)}"}), 500
 
-# Catch-all error handler untuk GET request agar tidak pernah 404
 @app.errorhandler(404)
 def handle_404(e):
     if request.method == "GET" and not request.path.startswith("/api/download"):
