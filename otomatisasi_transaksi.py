@@ -71,7 +71,7 @@ def is_kelapa_gading_struk(items):
             return True
     return False
 
-BUILTIN_FROZEN_MAP = {
+BUILTIN_FROZEN_OKT_MAP = {
     880000: 'NAV Buah Batu Bandung',
     1490000: 'NAV Citilink Bandung',
     1454500: 'NAV Piset Bandung',
@@ -83,6 +83,7 @@ BUILTIN_FROZEN_MAP = {
     810000: 'NAV Citilink Bandung',
     2500000: 'NAV Piset Bandung',
     862500: 'NAV Metro Bandung',
+    8936800: 'NAV Depok',
     1950000: 'NAV Blok M',
     321500: 'NAV Artha Gading',
     105000: 'NAV Citraland',
@@ -95,6 +96,35 @@ BUILTIN_FROZEN_MAP = {
     482500: 'NAV Metro Bandung',
     1242500: 'NAV Artha Gading',
     333000: 'NAV Citraland'
+}
+
+BUILTIN_FROZEN_NOV_MAP = {
+    1962500: 'NAV Artha Gading',
+    3427500: 'NAV Blok M',
+    760000: 'NAV Buah Batu Bandung',
+    1070000: 'NAV Dago Bandung',
+    1050000: 'NAV Citilink Bandung',
+    1675000: 'NAV Piset Bandung',
+    690000: 'NAV Metro Bandung',
+    2865000: 'NAV Bogor',
+    3515000: 'NAV Citraland',
+    1612500: 'NAV Artha Gading',
+    1845000: 'NAV Artha Gading',
+    727500: 'NAV Citraland',
+    10585600: 'NAV Depok',
+    810000: 'NAV Citilink Bandung',
+    1380000: 'NAV Piset Bandung',
+    802500: 'NAV Metro Bandung',
+    1925000: 'NAV Bogor',
+    960000: 'NAV Artha Gading',
+    3955000: 'NAV Blok M',
+    1080000: 'NAV Buah Batu Bandung',
+    985000: 'NAV Dago Bandung',
+    1690000: 'NAV Citilink Bandung',
+    560000: 'NAV Metro Bandung',
+    3290000: 'NAV Citraland',
+    2710000: 'NAV Bogor',
+    3010000: 'NAV Blok M'
 }
 
 def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
@@ -248,7 +278,9 @@ def proses_transaksi(file_mentah, file_output="Hasil_Rekap_Nov.xlsx"):
                 if pelanggan_raw and "nav" in pelanggan_raw.lower() and pelanggan_raw.lower() != "nav kelapa gading":
                     customer_name = pelanggan_raw
                 else:
-                    customer_name = BUILTIN_FROZEN_MAP.get(int(inv_gross_nominal), (f"NAV {pelanggan_raw}" if pelanggan_raw else "NAV Kelapa Gading"))
+                    gross_k = int(round(inv_gross_nominal))
+                    matched_cust = BUILTIN_FROZEN_NOV_MAP.get(gross_k) or BUILTIN_FROZEN_OKT_MAP.get(gross_k)
+                    customer_name = matched_cust or (f"NAV {pelanggan_raw}" if pelanggan_raw else "NAV Kelapa Gading")
             elif is_semanggi:
                 customer_name = "Mall Semanggi"
             elif is_cash:

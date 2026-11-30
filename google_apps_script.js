@@ -33,6 +33,13 @@ function doPost(e) {
     var numCols = 20;
 
     if (numRows > 0) {
+      // Bersihkan sisa data/kolom di sebelah kanan (kolom U sampai AC) jika ada tumpahan data
+      var lastCol = Math.max(sheet.getLastColumn(), 35);
+      var lastRow = Math.max(sheet.getLastRow(), startRow + numRows + 10);
+      if (lastCol > numCols && lastRow >= startRow) {
+        sheet.getRange(startRow, numCols + 1, lastRow - startRow + 1, lastCol - numCols).clearContent();
+      }
+
       // Menyiapkan range untuk nilai dan formula
       var range = sheet.getRange(startRow, 1, numRows, numCols);
       

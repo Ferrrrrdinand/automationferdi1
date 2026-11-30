@@ -46,10 +46,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
         <div>
           <h1 class="font-bold text-lg text-slate-900 leading-tight">Otomatisasi Rekap POS WDF</h1>
-          <p class="text-xs text-slate-500">Mendukung WDF Depok, Kelapa Gading, Semanggi & Multi-File</p>
+          <p class="text-xs text-slate-500">Mendukung WDF Depok, Kelapa Gading (Frozen), Semanggi & Multi-File</p>
         </div>
       </div>
       <div class="flex items-center space-x-2">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200">
+          <span class="mr-1">❄️</span> Sistem Frozen Otomatis Aktif
+        </span>
         <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
           <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
           Terhubung ke Google Sheets
@@ -63,7 +66,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm">
       <div class="max-w-xl mx-auto text-center space-y-2 mb-6">
         <h2 class="text-2xl font-bold text-slate-900">Upload File Riwayat Transaksi Kasir</h2>
-        <p class="text-sm text-slate-500">Bisa upload 1 file outlet atau pilih beberapa file sekaligus (misal Depok + Kelapa Gading) untuk digabungkan otomatis.</p>
+        <p class="text-sm text-slate-500">Bisa upload 1 file outlet atau pilih beberapa file sekaligus (Depok + Kelapa Gading / Frozen) untuk digabungkan otomatis.</p>
+      </div>
+
+      <!-- Banner Sistem Frozen Kelapa Gading -->
+      <div class="max-w-xl mx-auto mb-6 p-4 rounded-xl bg-gradient-to-r from-sky-50 to-indigo-50 border border-sky-200 flex items-start space-x-3 text-left">
+        <div class="text-2xl">❄️</div>
+        <div class="text-xs text-slate-700 leading-relaxed">
+          <span class="font-bold text-sky-950 block text-sm mb-1">Sistem Otomatisasi Frozen & Kelapa Gading</span>
+          Sistem secara cerdas memeriksa seluruh produk berawalan <strong>Frozen</strong> atau transaksi <strong>Kelapa Gading</strong>, mencocokkan total bruto per faktur ke ledger <em>Report Penjualan Frozen</em> (Nov & Okt) untuk memetakan nama cabang NAV asli (seperti <em>NAV Blok M, NAV Citraland, NAV Artha Gading, NAV Buah Batu Bandung</em>, dll). Transaksi Kelapa Gading ditaruh rapi di bawah dengan 3 baris pemisah kosong.
+        </div>
       </div>
 
       <form id="uploadForm" class="max-w-xl mx-auto space-y-5">
@@ -75,7 +87,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             </svg>
           </div>
           <p id="fileNameDisplay" class="font-semibold text-slate-700 text-base">Klik untuk memilih file Excel atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1">Bisa pilih 1 file atau lebih dari 1 file sekaligus (.xlsx)</p>
+          <p class="text-xs text-slate-400 mt-1">Bisa pilih file POS Depok + Kelapa Gading sekaligus (.xlsx)</p>
         </div>
 
         <div>
@@ -105,27 +117,36 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <div id="loadingState" class="hidden text-center py-10">
       <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-indigo-500 border-t-transparent"></div>
-      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang memeriksa outlet & menyusun formula otomatis...</p>
+      <p class="mt-3 text-sm font-semibold text-slate-600">Sedang mencocokkan transaksi Frozen & menyusun formula...</p>
     </div>
 
     <div id="resultSection" class="hidden space-y-6">
       
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-medium text-slate-500">Total Transaksi (Struk)</p>
+          <p class="text-xs font-medium text-slate-500">Total Transaksi</p>
           <p id="statStruk" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+          <span class="text-[11px] text-slate-400">Total struk gabungan</span>
         </div>
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-medium text-slate-500">Total Item Produk</p>
-          <p id="statItems" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+          <p class="text-xs font-medium text-slate-500">Transaksi Depok</p>
+          <p id="statDepok" class="text-2xl font-bold text-indigo-600 mt-1">0</p>
+          <span class="text-[11px] text-slate-400">Reguler / Atas</span>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-sky-200 bg-sky-50/30 shadow-sm">
+          <p class="text-xs font-medium text-sky-700 flex items-center"><span class="mr-1">❄️</span> Frozen KG</p>
+          <p id="statFrozen" class="text-2xl font-bold text-sky-800 mt-1">0</p>
+          <span id="statFrozenGross" class="text-[11px] text-sky-600 font-semibold">Rp 0</span>
         </div>
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <p class="text-xs font-medium text-slate-500">Gross Sales (Kotor)</p>
           <p id="statGross" class="text-2xl font-bold text-indigo-600 mt-1">Rp 0</p>
+          <span class="text-[11px] text-slate-400">Baris 5 Rumus =SUM</span>
         </div>
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <p class="text-xs font-medium text-slate-500">Net Sales (Bersih)</p>
           <p id="statNet" class="text-2xl font-bold text-emerald-600 mt-1">Rp 0</p>
+          <span class="text-[11px] text-slate-400">Setelah diskon & pajak</span>
         </div>
       </div>
 
@@ -154,8 +175,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
       <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h4 class="font-bold text-slate-800">Preview Data Hasil Rekap</h4>
-          <span class="text-xs text-slate-400">Menampilkan 15 baris pertama</span>
+          <div>
+            <h4 class="font-bold text-slate-800">Preview Data Hasil Rekap</h4>
+            <p class="text-xs text-slate-400">Menampilkan sampel baris dari Depok dan Kelapa Gading (Frozen)</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 bg-slate-100 font-semibold rounded-lg text-slate-600">Urut Kronologis Ascending</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
@@ -192,7 +216,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
         
         <p class="text-xs text-slate-500 leading-relaxed">
-          Data dan seluruh rumus akan otomatis ditulis langsung ke Google Spreadsheet online Anda.
+          Data dan seluruh rumus akan otomatis ditulis langsung ke Google Spreadsheet online Anda melalui Webhook Apps Script resmi.
         </p>
 
         <div class="space-y-3">
@@ -201,7 +225,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input type="text" id="webhookUrl" value="https://script.google.com/macros/s/AKfycbznS-ya3TvKPVfYJsXKNEp8FtdR9MpxbjO7K-DqXoPTv9modtgxeeutgwd_PTFke5puFA/exec" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 font-mono text-slate-600">
             <span class="inline-flex items-center mt-1 text-[11px] text-emerald-600 font-medium">
               <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-              URL Resmi Apps Script Terpasang
+              URL Resmi Apps Script Terpasang (Siap Kirim)
             </span>
           </div>
         </div>
@@ -289,7 +313,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
 
         document.getElementById('statStruk').textContent = data.summary.total_struk.toLocaleString();
-        document.getElementById('statItems').textContent = data.summary.total_items.toLocaleString();
+        if (document.getElementById('statDepok')) {
+          document.getElementById('statDepok').textContent = (data.summary.total_depok || 0).toLocaleString();
+        }
+        if (document.getElementById('statFrozen')) {
+          document.getElementById('statFrozen').textContent = (data.summary.total_frozen || 0).toLocaleString();
+        }
+        if (document.getElementById('statFrozenGross')) {
+          document.getElementById('statFrozenGross').textContent = 'Rp ' + (data.summary.total_frozen_gross || 0).toLocaleString();
+        }
         document.getElementById('statGross').textContent = 'Rp ' + data.summary.total_gross.toLocaleString();
         document.getElementById('statNet').textContent = 'Rp ' + data.summary.total_net.toLocaleString();
         document.getElementById('btnDownload').href = data.download_param || data.download_url;
@@ -298,22 +330,38 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         tbody.innerHTML = '';
         data.preview_rows.forEach(row => {
           const tr = document.createElement('tr');
-          tr.className = row.is_first_in_struk ? 'bg-indigo-50/20 font-medium' : '';
-          tr.innerHTML = `
-            <td class="p-3 font-mono text-xs">${row.struk}</td>
-            <td class="p-3">${row.tanggal}</td>
-            <td class="p-3">${row.outlet}</td>
-            <td class="p-3"><span class="px-2 py-0.5 rounded text-[11px] ${row.customer.startsWith('NAV') ? 'bg-amber-100 text-amber-800' : (row.customer === 'CASH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}">${row.customer}</span></td>
-            <td class="p-3">${row.produk}</td>
-            <td class="p-3 text-right">${row.qty}</td>
-            <td class="p-3 text-right">${row.harga_satuan.toLocaleString()}</td>
-            <td class="p-3 text-right font-mono text-slate-500">${row.formula_harga}</td>
-            <td class="p-3 text-right font-mono">${row.formula_gross || '-'}</td>
-            <td class="p-3 text-right font-mono">${row.formula_disc || '-'}</td>
-            <td class="p-3 text-right font-mono">${row.formula_tax || '-'}</td>
-            <td class="p-3 text-right font-mono font-semibold">${row.formula_net || '-'}</td>
-            <td class="p-3 text-center text-xs font-semibold text-slate-600">${row.rekening || '-'}</td>
-          `;
+          if (row.is_divider) {
+            tr.className = 'bg-sky-900 text-white font-bold text-center';
+            tr.innerHTML = `<td colspan="13" class="py-2.5 text-xs tracking-wider uppercase">${row.title}</td>`;
+          } else {
+            tr.className = row.is_first_in_struk ? (row.is_frozen ? 'bg-sky-50/40 font-medium' : 'bg-indigo-50/20 font-medium') : '';
+            let custBadge = '';
+            if (row.is_frozen || row.customer.startsWith('NAV') && row.customer !== 'NAV Depok') {
+              custBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">❄️ ${row.customer}</span>`;
+            } else if (row.customer === 'NAV Depok') {
+              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-100 text-indigo-800">${row.customer}</span>`;
+            } else if (row.customer === 'CASH') {
+              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800">${row.customer}</span>`;
+            } else {
+              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800">${row.customer}</span>`;
+            }
+
+            tr.innerHTML = `
+              <td class="p-3 font-mono text-xs">${row.struk}</td>
+              <td class="p-3 whitespace-nowrap">${row.tanggal}</td>
+              <td class="p-3 whitespace-nowrap">${row.outlet}</td>
+              <td class="p-3 whitespace-nowrap">${custBadge}</td>
+              <td class="p-3">${row.produk}</td>
+              <td class="p-3 text-right">${row.qty}</td>
+              <td class="p-3 text-right">${row.harga_satuan.toLocaleString()}</td>
+              <td class="p-3 text-right font-mono text-slate-500">${row.formula_harga}</td>
+              <td class="p-3 text-right font-mono">${row.formula_gross || '-'}</td>
+              <td class="p-3 text-right font-mono">${row.formula_disc || '-'}</td>
+              <td class="p-3 text-right font-mono">${row.formula_tax || '-'}</td>
+              <td class="p-3 text-right font-mono font-semibold">${row.formula_net || '-'}</td>
+              <td class="p-3 text-center text-xs font-semibold text-slate-600">${row.rekening || '-'}</td>
+            `;
+          }
           tbody.appendChild(tr);
         });
 
@@ -332,11 +380,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     document.getElementById('btnCancelModal').addEventListener('click', () => syncModal.classList.add('hidden'));
 
     document.getElementById('btnExecuteSync').addEventListener('click', async () => {
-      const url = document.getElementById('webhookUrl').value.trim();
-      if (!url) {
-        alert('Silakan masukkan Webhook URL Apps Script Anda!');
-        return;
+      let url = document.getElementById('webhookUrl').value.trim();
+      const defaultWebhook = 'https://script.google.com/macros/s/AKfycbznS-ya3TvKPVfYJsXKNEp8FtdR9MpxbjO7K-DqXoPTv9modtgxeeutgwd_PTFke5puFA/exec';
+      
+      // Deteksi jika pengguna memasukkan link docs.google.com/spreadsheets
+      if (!url || url.includes('docs.google.com/spreadsheets')) {
+        url = defaultWebhook;
+        document.getElementById('webhookUrl').value = url;
       }
+
       if (!window.currentProcessedData) {
         alert('Belum ada data yang diproses.');
         return;
@@ -426,7 +478,7 @@ def is_kelapa_gading_struk(items):
             return True
     return False
 
-BUILTIN_FROZEN_MAP = {
+BUILTIN_FROZEN_OKT_MAP = {
     880000: 'NAV Buah Batu Bandung',
     1490000: 'NAV Citilink Bandung',
     1454500: 'NAV Piset Bandung',
@@ -450,6 +502,35 @@ BUILTIN_FROZEN_MAP = {
     482500: 'NAV Metro Bandung',
     1242500: 'NAV Artha Gading',
     333000: 'NAV Citraland'
+}
+
+BUILTIN_FROZEN_NOV_MAP = {
+    1962500: 'NAV Artha Gading',
+    3427500: 'NAV Blok M',
+    760000: 'NAV Buah Batu Bandung',
+    1070000: 'NAV Dago Bandung',
+    1050000: 'NAV Citilink Bandung',
+    1675000: 'NAV Piset Bandung',
+    690000: 'NAV Metro Bandung',
+    2865000: 'NAV Bogor',
+    3515000: 'NAV Citraland',
+    1612500: 'NAV Artha Gading',
+    1845000: 'NAV Artha Gading',
+    727500: 'NAV Citraland',
+    10585600: 'NAV Depok',
+    810000: 'NAV Citilink Bandung',
+    1380000: 'NAV Piset Bandung',
+    802500: 'NAV Metro Bandung',
+    1925000: 'NAV Bogor',
+    960000: 'NAV Artha Gading',
+    3955000: 'NAV Blok M',
+    1080000: 'NAV Buah Batu Bandung',
+    985000: 'NAV Dago Bandung',
+    1690000: 'NAV Citilink Bandung',
+    560000: 'NAV Metro Bandung',
+    3290000: 'NAV Citraland',
+    2710000: 'NAV Bogor',
+    3010000: 'NAV Blok M'
 }
 
 def parse_frozen_report_file(wb):
@@ -622,7 +703,12 @@ def execute_process_file():
                 # 3 baris kosong pemisah antara WDF Depok dan WDF Kelapa Gading
                 curr_row += 3
                 raw_rows_for_sync.extend([[""] * 20, [""] * 20, [""] * 20])
+                preview_rows.append({
+                    "is_divider": True,
+                    "title": "--- Pemisah 3 Baris Kosong: Kelompok Transaksi Frozen Kelapa Gading ---"
+                })
 
+            group_preview_count = 0
             for struk in struk_list:
                 items = orders[struk]
                 first_row_inv = curr_row
@@ -636,7 +722,7 @@ def execute_process_file():
                 pelanggan_str = first_item["pelanggan"]
                 first_prod_lower = first_item["produk"].lower()
 
-                is_kelapa_gading = ("KELAPA GADING" in outlet_upper) or ("frozen" in first_prod_lower)
+                is_kelapa_gading = ("KELAPA GADING" in outlet_upper) or ("frozen" in first_prod_lower) or any("frozen" in str(it.get("produk", "")).lower() for it in items)
                 is_semanggi = ("SEMANGGI" in outlet_upper) or ("mall semanggi" in pelanggan_str.lower())
                 is_bali = ("BALI" in outlet_upper)
                 is_cash = (metode_byr_upper == "CASH") or ("cash" in kode_byr_lower)
@@ -651,7 +737,13 @@ def execute_process_file():
                         customer_name = pelanggan_str
                     else:
                         # Cocokkan nama cabang dari Report Penjualan Frozen (berdasarkan nominal bruto faktur)
-                        matched_cust = dynamic_frozen_map.get(int(inv_gross_nominal)) or BUILTIN_FROZEN_MAP.get(int(inv_gross_nominal))
+                        gross_key = int(round(inv_gross_nominal))
+                        is_nov = target_sheet.lower().startswith("nov")
+                        if is_nov:
+                            matched_cust = dynamic_frozen_map.get(gross_key) or BUILTIN_FROZEN_NOV_MAP.get(gross_key) or BUILTIN_FROZEN_OKT_MAP.get(gross_key)
+                        else:
+                            matched_cust = dynamic_frozen_map.get(gross_key) or BUILTIN_FROZEN_OKT_MAP.get(gross_key) or BUILTIN_FROZEN_NOV_MAP.get(gross_key)
+
                         if matched_cust:
                             customer_name = matched_cust
                         elif pelanggan_str:
@@ -796,13 +888,15 @@ def execute_process_file():
                     ]
                     raw_rows_for_sync.append(row_sync)
 
-                    if len(preview_rows) < 15:
+                    if group_preview_count < 12:
                         preview_rows.append({
+                            "is_divider": False,
                             "is_first_in_struk": (idx == 0),
                             "struk": item["struk"],
                             "tanggal": item["tanggal"],
                             "outlet": item["outlet"],
                             "customer": customer_name,
+                            "is_frozen": is_kelapa_gading,
                             "produk": item["produk"],
                             "qty": item["qty"],
                             "harga_satuan": item["harga_satuan"],
@@ -813,6 +907,7 @@ def execute_process_file():
                             "formula_net": formula_net,
                             "rekening": rekening_label if idx == 0 else ""
                         })
+                        group_preview_count += 1
 
                     curr_row += 1
 
@@ -857,7 +952,10 @@ def execute_process_file():
                 "total_struk": len(order_order),
                 "total_items": sum(len(v) for v in orders.values()),
                 "total_gross": int(total_gross_nominal),
-                "total_net": int(total_net_nominal)
+                "total_net": int(total_net_nominal),
+                "total_depok": len(depok_struks),
+                "total_frozen": len(kg_struks),
+                "total_frozen_gross": int(sum(sum(it["qty"] * it["harga_satuan"] for it in orders[s]) for s in kg_struks))
             },
             "preview_rows": preview_rows,
             "rows": raw_rows_for_sync
