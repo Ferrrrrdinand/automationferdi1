@@ -122,16 +122,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
 
       <form id="uploadForm" class="max-w-xl mx-auto space-y-5 relative z-10">
-        <label for="fileInput" id="dropZone" class="block border-2 border-dashed border-blue-500/30 hover:border-[#FF7A00] bg-[#070D1D]/70 hover:bg-[#0C152B]/90 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-inner relative">
-          <input type="file" id="fileInput" name="file" accept=".xlsx,.xlsm,.xls" multiple class="sr-only">
-          <div class="w-16 h-16 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-transform">
+        <div id="dropZone" class="block border-2 border-dashed border-blue-500/30 hover:border-[#FF7A00] bg-[#070D1D]/70 hover:bg-[#0C152B]/90 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-inner relative overflow-hidden">
+          <input type="file" id="fileInput" name="file" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" title="Klik atau tarik file Excel (.xlsx) ke sini">
+          <div class="w-16 h-16 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-transform pointer-events-none">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
-          <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors">Klik untuk memilih file Excel atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1">Bisa pilih file POS Depok + Kelapa Gading sekaligus atau satu per satu (.xlsx)</p>
-        </label>
+          <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors pointer-events-none">Klik untuk memilih file Excel atau tarik ke sini</p>
+          <p class="text-xs text-slate-400 mt-1 pointer-events-none">Bisa pilih file POS Depok + Kelapa Gading sekaligus atau satu per satu (.xlsx)</p>
+          <span class="inline-block mt-3 px-4 py-1.5 rounded-xl text-xs font-bold bg-blue-600/30 text-[#38BDF8] border border-blue-400/30 pointer-events-none">📁 Pilih File Excel (.xlsx)</span>
+        </div>
         <div id="excelFileChips" class="hidden flex flex-wrap items-center gap-2"></div>
 
         <!-- Kotak Masukan Foto Customer Name (Khusus WDF Kelapa Gading) -->
@@ -783,6 +784,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       renderExcelFilesUI();
     }
 
+    window.addEventListener('dragover', (e) => { e.preventDefault(); });
+    window.addEventListener('drop', (e) => { e.preventDefault(); });
+
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-blue-900/30'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-blue-900/30'));
     dropZone.addEventListener('drop', (e) => {
@@ -796,7 +800,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     fileInput.addEventListener('change', () => {
       if (fileInput.files && fileInput.files.length > 0) {
         addExcelFiles(fileInput.files);
-        fileInput.value = '';
+        setTimeout(() => { fileInput.value = ''; }, 50);
       }
     });
 
