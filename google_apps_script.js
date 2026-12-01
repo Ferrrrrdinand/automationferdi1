@@ -16,11 +16,22 @@
  * 7. Salin "Web App URL" yang diberikan, lalu paste ke Web Aplikasi FERNOVA!
  */
 
+function shiftFormulaRows(formula, offset) {
+  if (offset === 0 || typeof formula !== "string" || formula.indexOf("=") !== 0) {
+    return formula;
+  }
+  return formula.replace(/\b([G-S])(\d+)\b/g, function (_, col, num) {
+    return col + (parseInt(num, 10) + offset);
+  });
+}
+
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     var targetSheetName = data.sheet_name || "Nov";
     var rows = data.rows || [];
+    var hasDepok = (data.has_depok !== undefined) ? data.has_depok : true;
+    var hasKelapaGading = (data.has_kelapa_gading !== undefined) ? data.has_kelapa_gading : false;
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName(targetSheetName);
@@ -29,58 +40,75 @@ function doPost(e) {
       sheet = ss.insertSheet(targetSheetName);
     }
 
-    // Tulis baris transaksi mulai baris ke-6
-    var startRow = 6;
     var numRows = rows.length;
     var numCols = 20;
+    var startRow = 6;
+    var rowOffset = 0;
 
     if (numRows > 0) {
-      // Bersihkan sisa data/kolom di sebelah kanan (kolom U sampai AC) jika ada tumpahan data
-      var lastCol = Math.max(sheet.getLastColumn(), 35);
-      var lastRow = Math.max(sheet.getLastRow(), startRow + numRows + 10);
-      if (lastCol > numCols && lastRow >= startRow) {
-        sheet.getRange(startRow, numCols + 1, lastRow - startRow + 1, lastCol - numCols).clearContent();
+      var existingLastRow = sheet.getLastRow();
+      var existingLastCol = Math.max(sheet.getLastColumn(), 35);
+
+      // Jika hanya data Kelapa Gading yang dikirim, taruh 3 baris di bawah WDF Depok yang sudah ada
+      if (!hasDepok && hasKelapaGading && existingLastRow >= 6) {
+        var existingData = sheet.getRange(6, 1, existingLastRow - 5, numCols).getValues();
+        var lastDepokRow = 5;
+        for (var idx = 0; idx < existingData.length; idx++) {
+          var rowArr = existingData[idx];
+          var fakturStr = String(rowArr[0] || "").trim();
+          var outletStr = String(rowArr[2] || "").toUpperCase();
+          var prodStr = String(rowArr[5] || "").toLowerCase();
+
+          if (outletStr.indexOf("KELAPA GADING") !== -1 || prodStr.indexOf("frozen") !== -1) {
+            break;
+          }
+          if (fakturStr !== "" || outletStr !== "" || prodStr !== "") {
+            lastDepokRow = 6 + idx;
+          }
+        }
+
+        if (lastDepokRow >= 6) {
+          startRow = lastDepokRow + 4; // Sisakan 3 baris kosong setelah WDF Depok
+          rowOffset = startRow - 6;
+
+          // Bersihkan 3 baris pemisah + sisa data Kelapa Gading lama ke bawah
+          var clearFromRow = lastDepokRow + 1;
+          var clearToRow = Math.max(existingLastRow, startRow + numRows + 10);
+          sheet.getRange(clearFromRow, 1, clearToRow - clearFromRow + 1, existingLastCol).clearContent();
+        } else {
+          // Belum ada WDF Depok di sheet
+          var clearEnd = Math.max(existingLastRow, startRow + numRows + 10);
+          sheet.getRange(startRow, 1, clearEnd - startRow + 1, existingLastCol).clearContent();
+        }
+      } else {
+        // Mode penuh (Depok saja atau Depok + Kelapa Gading): bersihkan mulai baris 6 ke bawah & kolom kanan
+        var maxClearRow = Math.max(existingLastRow, startRow + numRows + 10);
+        if (maxClearRow >= startRow) {
+          sheet.getRange(startRow, 1, maxClearRow - startRow + 1, existingLastCol).clearContent();
+        }
       }
 
-      // Menyiapkan range untuk nilai dan formula
-      var range = sheet.getRange(startRow, 1, numRows, numCols);
-      
-      // Matriks nilai dan matriks formula
-      var valuesMatrix = [];
-      var formulasMatrix = [];
-
+      // Siapkan matriks gabungan nilai & formula (setValues sekali jalan jauh lebih cepat, ~0.5 detik)
+      var combinedMatrix = [];
       for (var r = 0; r < numRows; r++) {
-        var rowVal = [];
-        var rowForm = [];
+        var rowOut = [];
         var sourceRow = rows[r];
-
         for (var c = 0; c < numCols; c++) {
           var cellVal = (c < sourceRow.length) ? sourceRow[c] : "";
-          if (typeof cellVal === 'string' && cellVal.indexOf('=') === 0) {
-            // Ini adalah rumus Excel / Google Sheets
-            rowForm.push(cellVal);
-            rowVal.push("");
+          if (typeof cellVal === "string" && cellVal.indexOf("=") === 0) {
+            rowOut.push(shiftFormulaRows(cellVal, rowOffset));
           } else {
-            rowForm.push("");
-            rowVal.push(cellVal);
+            rowOut.push(cellVal);
           }
         }
-        valuesMatrix.push(rowVal);
-        formulasMatrix.push(rowForm);
+        combinedMatrix.push(rowOut);
       }
 
-      // Tulis nilai statis dan rumus
-      range.setValues(valuesMatrix);
-      for (var r = 0; r < numRows; r++) {
-        for (var c = 0; c < numCols; c++) {
-          if (formulasMatrix[r][c] !== "") {
-            sheet.getRange(startRow + r, c + 1).setFormula(formulasMatrix[r][c]);
-          }
-        }
-      }
+      var targetRange = sheet.getRange(startRow, 1, numRows, numCols);
+      targetRange.setValues(combinedMatrix);
 
-      // Update Baris 5 TOTAL
-      var lastRow = startRow + numRows - 1;
+      // Update Baris 5 TOTAL dari baris 6 s/d baris terakhir aktif
+      var finalLastRow = startRow + numRows - 1;
       var sumCols = ["I", "J", "K", "L", "M", "O", "P", "Q", "R", "S"];
       var colLetterToIndex = {
         "I": 9, "J": 10, "K": 11, "L": 12, "M": 13,
@@ -90,14 +118,14 @@ function doPost(e) {
       for (var i = 0; i < sumCols.length; i++) {
         var colLet = sumCols[i];
         var colIdx = colLetterToIndex[colLet];
-        var totalFormula = "=SUM(" + colLet + startRow + ":" + colLet + lastRow + ")";
+        var totalFormula = "=SUM(" + colLet + "6:" + colLet + finalLastRow + ")";
         sheet.getRange(5, colIdx).setFormula(totalFormula);
       }
     }
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "success",
-      message: "[FERNOVA SYSTEM] Berhasil menulis " + numRows + " baris ke sheet " + targetSheetName
+      message: "[FERNOVA SYSTEM] Berhasil menulis " + numRows + " baris ke sheet " + targetSheetName + " (mulai baris " + startRow + ")"
     })).setMimeType(ContentService.MimeType.JSON);
 
   } catch (err) {

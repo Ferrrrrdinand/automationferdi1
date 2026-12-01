@@ -1,10 +1,13 @@
 import os
 import re
+import io
+import base64
 import datetime
 import uuid
 import json
 import tempfile
 import urllib.request
+import urllib.error
 from collections import defaultdict
 from flask import Flask, render_template_string, request, jsonify, send_file
 import openpyxl
@@ -120,7 +123,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
       <form id="uploadForm" class="max-w-xl mx-auto space-y-5 relative z-10">
         <div id="dropZone" class="border-2 border-dashed border-blue-500/30 hover:border-[#FF7A00] bg-[#070D1D]/70 hover:bg-[#0C152B]/90 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-inner">
-          <input type="file" id="fileInput" name="file" accept=".xlsx" multiple class="hidden">
+          <input type="file" id="fileInput" name="file" accept=".xlsx,.xlsm" multiple class="hidden">
           <div class="w-16 h-16 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-transform">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -128,6 +131,43 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           </div>
           <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors">Klik untuk memilih file Excel atau tarik ke sini</p>
           <p class="text-xs text-slate-400 mt-1">Bisa pilih file POS Depok + Kelapa Gading sekaligus (.xlsx)</p>
+        </div>
+
+        <!-- Kotak Masukan Foto Customer Name (Khusus WDF Kelapa Gading) -->
+        <div id="kgPhotoFormCard" class="rounded-2xl border border-cyan-500/30 bg-[#071124]/80 p-4 space-y-3 transition-all">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="text-lg">📸</span>
+              <div>
+                <p class="text-xs font-extrabold text-[#38BDF8]">Input Foto Customer Name (WDF Kelapa Gading)</p>
+                <p class="text-[11px] text-slate-400">Upload atau Paste (<kbd class="px-1 py-0.5 bg-slate-800 rounded text-[10px]">Ctrl+V</kbd>) foto Report Frozen / daftar nama NAV</p>
+              </div>
+            </div>
+            <button type="button" id="btnTriggerPhotoForm" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#0052D4] to-[#00D2FF] hover:opacity-90 text-white shadow">
+              + Pilih Foto
+            </button>
+            <input type="file" id="photoInputForm" accept="image/*" multiple class="hidden">
+          </div>
+
+          <div id="photoDropZoneForm" class="border border-dashed border-cyan-500/30 hover:border-[#FF7A00] rounded-xl p-3 text-center cursor-pointer bg-[#050A16]/70 transition">
+            <p id="photoStatusForm" class="text-[11px] text-slate-400">Tarik foto (.jpg/.png) ke sini, klik pilih foto, atau tekan Ctrl+V</p>
+            <div id="photoOcrProgressForm" class="hidden mt-2">
+              <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                <div id="photoOcrBarForm" class="bg-gradient-to-r from-[#00D2FF] to-[#FF7A00] h-1.5 transition-all" style="width: 0%"></div>
+              </div>
+              <p id="photoOcrTextForm" class="text-[11px] text-cyan-300 font-semibold mt-1">Membaca teks dari foto...</p>
+            </div>
+          </div>
+
+          <div id="photoThumbListForm" class="hidden flex flex-wrap gap-2"></div>
+
+          <div id="photoParsedSummaryForm" class="hidden bg-[#050A16] border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-emerald-400" id="photoParsedCountLabel">0 pasang Customer & Nominal terdeteksi dari foto</span>
+              <button type="button" id="btnAddManualPhotoPair" class="text-[11px] font-bold text-[#38BDF8] hover:underline">+ Tambah Baris</button>
+            </div>
+            <div id="photoParsedRowsForm" class="max-h-40 overflow-y-auto space-y-1.5 pr-1"></div>
+          </div>
         </div>
 
         <div>
@@ -192,6 +232,67 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
       </div>
 
+      <!-- Panel Khusus WDF Kelapa Gading: Posisi di bawah WDF Depok + Input Foto Customer Name -->
+      <div id="kgResultEditorCard" class="hidden bg-[#0B132B]/90 backdrop-blur-md rounded-3xl border border-cyan-500/40 p-6 shadow-2xl space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div class="flex items-start space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0052D4] to-[#00D2FF] flex items-center justify-center text-xl shrink-0">📸</div>
+            <div>
+              <h3 class="font-black text-white text-base">Customer Name WDF Kelapa Gading (Input via Foto / Manual)</h3>
+              <p id="kgPlacementNotice" class="text-xs text-cyan-300 font-semibold mt-0.5"></p>
+            </div>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button type="button" id="btnUploadPhotoResult" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0C1E3E] hover:bg-[#132B56] text-[#38BDF8] border border-cyan-500/40 transition">
+              📸 Upload / Ganti Foto
+            </button>
+            <button type="button" id="btnApplyKgCustomers" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#FF7A00] to-[#EA580C] hover:opacity-90 text-white shadow-lg shadow-orange-500/20 transition">
+              💾 Simpan Customer Name & Update Excel
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Kolom Kiri: Preview Foto & Status OCR -->
+          <div class="lg:col-span-5 space-y-3">
+            <div id="kgResultPhotoDrop" class="border-2 border-dashed border-cyan-500/30 hover:border-[#FF7A00] rounded-2xl p-4 bg-[#050A16]/80 text-center cursor-pointer transition min-h-[180px] flex flex-col items-center justify-center">
+              <div id="kgResultPhotoEmpty" class="space-y-2">
+                <span class="text-3xl block">🖼️</span>
+                <p class="text-xs font-bold text-slate-300">Belum ada foto dimasukkan</p>
+                <p class="text-[11px] text-slate-500">Klik di sini, drag foto, atau tekan <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">Ctrl+V</kbd> untuk menempel foto daftar customer Kelapa Gading</p>
+              </div>
+              <div id="kgResultPhotoGallery" class="hidden w-full space-y-2"></div>
+            </div>
+            <div id="kgResultOcrBox" class="hidden bg-[#050A16] border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+              <p id="kgResultOcrStatus" class="text-cyan-300 font-semibold"></p>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Daftar Struk Kelapa Gading & Customer Name -->
+          <div class="lg:col-span-7 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-300">Daftar Struk Kelapa Gading (<span id="kgStrukCount">0</span> transaksi)</span>
+              <span class="text-[11px] text-slate-400">Ketik langsung atau pilih dari saran cabang NAV</span>
+            </div>
+            <div id="kgStrukTableContainer" class="max-h-[340px] overflow-y-auto rounded-xl border border-slate-800 bg-[#050A16]/90 divide-y divide-slate-800/70"></div>
+          </div>
+        </div>
+      </div>
+
+      <datalist id="navBranchSuggestions">
+        <option value="NAV Artha Gading">
+        <option value="NAV Blok M">
+        <option value="NAV Bogor">
+        <option value="NAV Buah Batu Bandung">
+        <option value="NAV Citilink Bandung">
+        <option value="NAV Citraland">
+        <option value="NAV Dago Bandung">
+        <option value="NAV Depok">
+        <option value="NAV Metro Bandung">
+        <option value="NAV Piset Bandung">
+        <option value="NAV Kelapa Gading">
+      </datalist>
+
       <!-- Action Hero Card (Deep Midnight dengan Cyan & Orange Glow) -->
       <div class="bg-gradient-to-r from-[#070E20] via-[#0B1736] to-[#121C3D] text-white rounded-3xl p-6 md:p-8 shadow-2xl border border-blue-900/70 relative overflow-hidden">
         <!-- Glow Orbs -->
@@ -208,13 +309,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <p class="text-xs text-slate-300 max-w-xl leading-relaxed">Seluruh formula Gross Sales (=SUM), Diskon outlet, Pajak PB1, Penjualan Bersih, dan alokasi rekening multi-bank telah dihitung otomatis.</p>
           </div>
           <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto shrink-0">
-            <a id="btnDownload" href="#" class="w-full sm:w-auto text-center bg-slate-800/90 hover:bg-slate-700 text-white font-extrabold px-6 py-3.5 rounded-xl shadow transition flex items-center justify-center space-x-2 border border-slate-700">
+            <button type="button" id="btnDownload" class="w-full sm:w-auto text-center bg-slate-800/90 hover:bg-slate-700 text-white font-extrabold px-6 py-3.5 rounded-xl shadow transition flex items-center justify-center space-x-2 border border-slate-700">
               <svg class="w-5 h-5 text-[#38BDF8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
               </svg>
               <span>Download Excel (.xlsx)</span>
-            </a>
-            <button id="btnOpenSyncModal" class="w-full sm:w-auto text-center bg-gradient-to-r from-[#FF7A00] via-[#FF5E36] to-[#EA580C] hover:from-[#E66900] hover:to-[#C2410C] text-white font-extrabold px-6 py-3.5 rounded-xl shadow-lg shadow-orange-500/30 transition flex items-center justify-center space-x-2 transform hover:-translate-y-0.5">
+            </button>
+            <button type="button" id="btnOpenSyncModal" class="w-full sm:w-auto text-center bg-gradient-to-r from-[#FF7A00] via-[#FF5E36] to-[#EA580C] hover:from-[#E66900] hover:to-[#C2410C] text-white font-extrabold px-6 py-3.5 rounded-xl shadow-lg shadow-orange-500/30 transition flex items-center justify-center space-x-2 transform hover:-translate-y-0.5">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
               </svg>
@@ -258,6 +359,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
       </div>
 
+    </div>
+
+    <!-- Modal Zoom Foto -->
+    <div id="photoZoomModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+      <img id="photoZoomImg" src="" alt="Zoom Foto" class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl border border-slate-700 object-contain">
     </div>
 
     <!-- Modal Sinkronisasi Google Sheets Tema Gelap -->
@@ -310,6 +416,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script>
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
@@ -318,11 +425,325 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     const loadingState = document.getElementById('loadingState');
     const resultSection = document.getElementById('resultSection');
 
+    // State Foto Kelapa Gading & Peta Hasil OCR
+    let uploadedPhotos = []; // [{ url, name }]
+    let photoFrozenEntries = []; // [{ amount, customer }]
+    let isOcrRunning = false;
+
+    function buildPhotoMapDict() {
+      const map = {};
+      photoFrozenEntries.forEach(item => {
+        const amt = parseInt(String(item.amount || '').replace(/[^\d]/g, ''), 10);
+        const cust = (item.customer || '').trim();
+        if (amt > 0 && cust) {
+          map[amt] = cust;
+        }
+      });
+      return map;
+    }
+
+    function normalizeBranchName(rawName) {
+      let s = rawName.replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      // Perbaiki typo OCR umum pada kata NAV
+      s = s.replace(/^(NAY|N4V|MAV|NAU|NAV)\b/i, 'NAV');
+      const lower = s.toLowerCase();
+      const knownBranches = [
+        ['artha gading', 'NAV Artha Gading'],
+        ['blok m', 'NAV Blok M'],
+        ['buah batu', 'NAV Buah Batu Bandung'],
+        ['citilink', 'NAV Citilink Bandung'],
+        ['citraland', 'NAV Citraland'],
+        ['dago', 'NAV Dago Bandung'],
+        ['metro', 'NAV Metro Bandung'],
+        ['piset', 'NAV Piset Bandung'],
+        ['bogor', 'NAV Bogor'],
+        ['depok', 'NAV Depok']
+      ];
+      for (const [kw, canonical] of knownBranches) {
+        if (lower.includes(kw)) return canonical;
+      }
+      if (!s.toUpperCase().startsWith('NAV ')) {
+        return 'NAV ' + s;
+      }
+      return s;
+    }
+
+    function parseOcrTextForFrozen(text) {
+      const lines = (text || '').split(/\r?\n/);
+      const found = [];
+      const seenAmt = new Set();
+
+      for (let rawLine of lines) {
+        let line = rawLine.trim();
+        if (!line || line.length < 5) continue;
+        // Lewati baris header/total
+        if (/^(total|tanggal|date|summary|no\.|customer)/i.test(line)) continue;
+
+        // Cari semua angka nominal uang di baris (>= 50.000, misal Rp1.962.500 atau 1,962,500 atau 760000)
+        const numMatches = [...line.matchAll(/(?:Rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{5,9})/gi)];
+        if (!numMatches.length) continue;
+
+        let chosenAmount = 0;
+        let firstAmtIndex = line.length;
+        for (const m of numMatches) {
+          const digits = m[1].replace(/[^\d]/g, '');
+          const val = parseInt(digits, 10);
+          // Abaikan nomor invoice seperti 2026110001 (> 100.000.000) atau tahun/tanggal kecil
+          if (val >= 50000 && val < 100000000) {
+            chosenAmount = val;
+            firstAmtIndex = m.index;
+            break;
+          }
+        }
+        if (!chosenAmount) continue;
+
+        // Ambil teks di sekitar nominal (biasanya sebelum nominal pertama, setelah tanggal)
+        let textPart = line.slice(0, firstAmtIndex).trim();
+        if (textPart.length < 3) {
+          textPart = line.slice(firstAmtIndex).replace(/(?:Rp\.?\s*)?[\d.,-]+/gi, ' ').trim();
+        }
+        // Hapus tanggal di depan seperti 02/11/2026 atau 02-11-2026
+        textPart = textPart.replace(/^\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}\s*/g, '').trim();
+        textPart = textPart.replace(/^[\|\[\]\(\)\s\-:]+|[\|\[\]\(\)\s\-:]+$/g, '').trim();
+
+        // Cari frasa NAV ... atau nama cabang
+        const navMatch = textPart.match(/(?:NAV|NAY|N4V|MAV)\s+[A-Za-z][A-Za-z\s.&-]+/i);
+        let custCandidate = navMatch ? navMatch[0] : textPart;
+        custCandidate = custCandidate.replace(/\bRp\b.*$/i, '').trim();
+        const normalizedCust = normalizeBranchName(custCandidate);
+
+        if (normalizedCust && normalizedCust.length > 4 && !seenAmt.has(chosenAmount)) {
+          seenAmt.add(chosenAmount);
+          found.push({ amount: chosenAmount, customer: normalizedCust });
+        }
+      }
+      return found;
+    }
+
+    function renderPhotoUI() {
+      // 1. Update Form UI
+      const thumbList = document.getElementById('photoThumbListForm');
+      const parsedSummary = document.getElementById('photoParsedSummaryForm');
+      const parsedRows = document.getElementById('photoParsedRowsForm');
+      const countLabel = document.getElementById('photoParsedCountLabel');
+      const statusForm = document.getElementById('photoStatusForm');
+
+      // 2. Update Result Gallery UI
+      const resEmpty = document.getElementById('kgResultPhotoEmpty');
+      const resGallery = document.getElementById('kgResultPhotoGallery');
+
+      if (uploadedPhotos.length > 0) {
+        statusForm.textContent = `${uploadedPhotos.length} foto terpasang (klik / tambah lagi atau Ctrl+V)`;
+        thumbList.classList.remove('hidden');
+        thumbList.innerHTML = '';
+        resEmpty.classList.add('hidden');
+        resGallery.classList.remove('hidden');
+        resGallery.innerHTML = '';
+
+        uploadedPhotos.forEach((p, idx) => {
+          const imgWrap = document.createElement('div');
+          imgWrap.className = 'relative group';
+          imgWrap.innerHTML = `
+            <img src="${p.url}" title="Klik untuk perbesar" class="h-16 w-20 object-cover rounded-lg border border-cyan-500/40 cursor-zoom-in" onclick="openZoomPhoto('${p.url}')">
+            <button type="button" onclick="removePhoto(${idx})" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow">&times;</button>
+          `;
+          thumbList.appendChild(imgWrap);
+
+          const resImgWrap = document.createElement('div');
+          resImgWrap.className = 'relative w-full';
+          resImgWrap.innerHTML = `
+            <img src="${p.url}" title="Klik untuk perbesar" class="w-full max-h-56 object-contain rounded-xl border border-slate-700 cursor-zoom-in bg-black/40" onclick="event.stopPropagation(); openZoomPhoto('${p.url}')">
+            <span class="text-[10px] text-slate-400 block mt-1">Klik gambar untuk zoom penuh</span>
+          `;
+          resGallery.appendChild(resImgWrap);
+        });
+      } else {
+        statusForm.textContent = 'Tarik foto (.jpg/.png) ke sini, klik pilih foto, atau tekan Ctrl+V';
+        thumbList.classList.add('hidden');
+        resEmpty.classList.remove('hidden');
+        resGallery.classList.add('hidden');
+      }
+
+      if (photoFrozenEntries.length > 0) {
+        parsedSummary.classList.remove('hidden');
+        countLabel.textContent = `${photoFrozenEntries.length} data Customer & Nominal siap dicocokkan`;
+        parsedRows.innerHTML = '';
+        photoFrozenEntries.forEach((entry, idx) => {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'flex items-center gap-2 text-xs';
+          rowDiv.innerHTML = `
+            <input type="number" value="${entry.amount || ''}" placeholder="Nominal Rp" onchange="photoFrozenEntries[${idx}].amount = parseInt(this.value||0,10)" class="w-28 bg-[#0B132B] border border-slate-700 rounded-lg px-2 py-1 text-slate-200 font-mono text-[11px]">
+            <span class="text-slate-500">→</span>
+            <input type="text" list="navBranchSuggestions" value="${entry.customer || ''}" placeholder="Nama Customer NAV..." onchange="photoFrozenEntries[${idx}].customer = this.value" class="flex-1 bg-[#0B132B] border border-slate-700 rounded-lg px-2 py-1 text-cyan-300 font-semibold text-[11px]">
+            <button type="button" onclick="photoFrozenEntries.splice(${idx},1); renderPhotoUI();" class="text-slate-500 hover:text-red-400 px-1">&times;</button>
+          `;
+          parsedRows.appendChild(rowDiv);
+        });
+      } else {
+        parsedSummary.classList.add('hidden');
+      }
+    }
+
+    window.openZoomPhoto = function(url) {
+      document.getElementById('photoZoomImg').src = url;
+      document.getElementById('photoZoomModal').classList.remove('hidden');
+    };
+
+    window.removePhoto = function(idx) {
+      uploadedPhotos.splice(idx, 1);
+      if (uploadedPhotos.length === 0) {
+        photoFrozenEntries = [];
+      }
+      renderPhotoUI();
+    };
+
+    async function processPhotoFiles(files) {
+      if (!files || !files.length) return;
+      const ocrProg = document.getElementById('photoOcrProgressForm');
+      const ocrBar = document.getElementById('photoOcrBarForm');
+      const ocrText = document.getElementById('photoOcrTextForm');
+      const resOcrBox = document.getElementById('kgResultOcrBox');
+      const resOcrStatus = document.getElementById('kgResultOcrStatus');
+
+      ocrProg.classList.remove('hidden');
+      resOcrBox.classList.remove('hidden');
+      isOcrRunning = true;
+
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) continue;
+        const url = URL.createObjectURL(file);
+        uploadedPhotos.push({ url, name: file.name || 'Foto' });
+        renderPhotoUI();
+
+        try {
+          if (typeof Tesseract === 'undefined') {
+            throw new Error('Library OCR belum siap, silakan cek koneksi internet atau isi manual.');
+          }
+          ocrText.textContent = `Membaca teks dari ${file.name || 'foto'}...`;
+          resOcrStatus.textContent = `⏳ Sedang memindai ${file.name || 'foto'} dengan OCR...`;
+
+          const result = await Tesseract.recognize(file, 'eng', {
+            logger: m => {
+              if (m.status === 'recognizing text') {
+                const pct = Math.round((m.progress || 0) * 100);
+                ocrBar.style.width = pct + '%';
+                ocrText.textContent = `Membaca teks foto (${pct}%)...`;
+                resOcrStatus.textContent = `⏳ Membaca teks foto (${pct}%)...`;
+              }
+            }
+          });
+
+          const parsed = parseOcrTextForFrozen(result.data.text);
+          parsed.forEach(item => {
+            const existIdx = photoFrozenEntries.findIndex(e => e.amount === item.amount);
+            if (existIdx >= 0) {
+              photoFrozenEntries[existIdx].customer = item.customer;
+            } else {
+              photoFrozenEntries.push(item);
+            }
+          });
+
+          renderPhotoUI();
+          resOcrStatus.textContent = parsed.length > 0
+            ? `✅ Berhasil membaca ${parsed.length} pasangan Customer & Nominal dari foto!`
+            : `ℹ️ Foto tampil di atas. Jika OCR kurang jelas, silakan ketik/pilih Customer Name langsung di tabel sebelah kanan.`;
+
+          // Jika sudah ada hasil proses (Kelapa Gading), langsung cocokan ke input tabel hasil!
+          if (window.currentProcessedData && window.currentProcessedData.kg_struks_summary && parsed.length > 0) {
+            applyPhotoMapToResultInputs();
+          }
+        } catch (err) {
+          ocrText.textContent = 'Catatan OCR: ' + err.message;
+          resOcrStatus.textContent = 'ℹ️ Foto ditampilkan. Silakan lengkapi Customer Name di tabel sebelah kanan.';
+        }
+      }
+
+      isOcrRunning = false;
+      setTimeout(() => ocrProg.classList.add('hidden'), 1500);
+    }
+
+    function applyPhotoMapToResultInputs() {
+      const pMap = buildPhotoMapDict();
+      let updatedCount = 0;
+      document.querySelectorAll('.kg-cust-input').forEach(inp => {
+        const grossAmt = parseInt(inp.dataset.gross || '0', 10);
+        if (pMap[grossAmt]) {
+          inp.value = pMap[grossAmt];
+          const badge = document.getElementById('kg-badge-' + inp.dataset.struk);
+          if (badge) {
+            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40';
+            badge.textContent = '📸 Dari Foto';
+          }
+          updatedCount++;
+        }
+      });
+      if (updatedCount > 0) {
+        document.getElementById('kgResultOcrStatus').textContent = `✅ ${updatedCount} transaksi Kelapa Gading otomatis dicocokkan dari foto! Klik "Simpan Customer Name & Update Excel" untuk menerapkan.`;
+      }
+    }
+
+    function renderKgEditorTable(kgList, hasDepok) {
+      const card = document.getElementById('kgResultEditorCard');
+      if (!kgList || kgList.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      document.getElementById('kgStrukCount').textContent = kgList.length;
+      const notice = document.getElementById('kgPlacementNotice');
+      if (hasDepok) {
+        notice.textContent = `✓ Posisi benar: ${kgList.length} transaksi WDF Kelapa Gading otomatis ditaruh di BAWAH WDF Depok (dipisah 3 baris kosong).`;
+      } else {
+        notice.textContent = `ℹ️ Upload khusus Kelapa Gading (${kgList.length} transaksi). Saat dikirim ke Google Sheets, otomatis ditaruh di BAWAH WDF Depok.`;
+      }
+
+      const container = document.getElementById('kgStrukTableContainer');
+      container.innerHTML = '';
+      kgList.forEach(item => {
+        let badgeHtml = '';
+        if (item.match_source === 'photo') {
+          badgeHtml = `<span id="kg-badge-${item.struk}" class="text-[10px] px-2 py-0.5 rounded font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40">📸 Dari Foto</span>`;
+        } else if (item.match_source === 'ledger' || item.match_source === 'report_file') {
+          badgeHtml = `<span id="kg-badge-${item.struk}" class="text-[10px] px-2 py-0.5 rounded font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">⚡ Ledger</span>`;
+        } else {
+          badgeHtml = `<span id="kg-badge-${item.struk}" class="text-[10px] px-2 py-0.5 rounded font-bold bg-orange-950 text-orange-300 border border-orange-500/40">⚠️ Belum Cocok</span>`;
+        }
+
+        const rowEl = document.createElement('div');
+        rowEl.className = 'p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-900/60';
+        rowEl.innerHTML = `
+          <div class="space-y-0.5">
+            <div class="flex items-center space-x-2">
+              <span class="font-mono font-bold text-white text-xs">${item.struk}</span>
+              <span class="text-[11px] text-slate-400">${item.tanggal}</span>
+              ${badgeHtml}
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Total: <strong class="text-[#FF7A00]">Rp ${item.gross.toLocaleString()}</strong> • ${item.item_count} item (${item.sample_product})
+            </div>
+          </div>
+          <div class="sm:w-56">
+            <input type="text" list="navBranchSuggestions" data-struk="${item.struk}" data-gross="${item.gross}" value="${item.customer}" placeholder="Isi Customer Name..." class="kg-cust-input w-full bg-[#0B132B] border border-slate-700 focus:border-[#00D2FF] rounded-xl px-3 py-1.5 text-xs font-bold text-cyan-300 focus:outline-none">
+          </div>
+        `;
+        container.appendChild(rowEl);
+      });
+    }
+
     function updateFileNames(files) {
       if (files.length === 1) {
         fileNameDisplay.textContent = files[0].name;
       } else if (files.length > 1) {
         fileNameDisplay.textContent = `${files.length} file dipilih: ` + Array.from(files).map(f => f.name).join(', ');
+      }
+      // Highlight kotak foto jika ada file Kelapa Gading / Frozen
+      const hasKgFile = Array.from(files).some(f => /kelapa|gading|frozen|riwayat-transaksi-/i.test(f.name));
+      const photoCard = document.getElementById('kgPhotoFormCard');
+      if (hasKgFile) {
+        photoCard.classList.add('ring-2', 'ring-[#00D2FF]', 'shadow-lg', 'shadow-cyan-500/20');
+      } else {
+        photoCard.classList.remove('ring-2', 'ring-[#00D2FF]', 'shadow-lg', 'shadow-cyan-500/20');
       }
     }
 
@@ -333,8 +754,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       e.preventDefault();
       dropZone.classList.remove('bg-blue-900/30');
       if (e.dataTransfer.files.length > 0) {
-        fileInput.files = e.dataTransfer.files;
-        updateFileNames(e.dataTransfer.files);
+        const dtExcel = new DataTransfer();
+        const imgFiles = [];
+        for (const f of e.dataTransfer.files) {
+          if (f.type.startsWith('image/')) {
+            imgFiles.push(f);
+          } else {
+            dtExcel.items.add(f);
+          }
+        }
+        if (dtExcel.files.length > 0) {
+          fileInput.files = dtExcel.files;
+          updateFileNames(dtExcel.files);
+        }
+        if (imgFiles.length > 0) {
+          processPhotoFiles(imgFiles);
+        }
       }
     });
 
@@ -344,10 +779,98 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
     });
 
+    // Event Listener Foto Kelapa Gading (Form & Result Panel & Paste Ctrl+V)
+    const photoInputForm = document.getElementById('photoInputForm');
+    document.getElementById('btnTriggerPhotoForm').addEventListener('click', () => photoInputForm.click());
+    document.getElementById('photoDropZoneForm').addEventListener('click', () => photoInputForm.click());
+    document.getElementById('btnUploadPhotoResult').addEventListener('click', () => photoInputForm.click());
+    document.getElementById('kgResultPhotoDrop').addEventListener('click', () => photoInputForm.click());
+
+    photoInputForm.addEventListener('change', () => {
+      if (photoInputForm.files.length > 0) {
+        processPhotoFiles(photoInputForm.files);
+        photoInputForm.value = '';
+      }
+    });
+
+    ['photoDropZoneForm', 'kgResultPhotoDrop'].forEach(zoneId => {
+      const z = document.getElementById(zoneId);
+      z.addEventListener('dragover', (e) => { e.preventDefault(); z.classList.add('border-[#FF7A00]', 'bg-blue-900/20'); });
+      z.addEventListener('dragleave', () => z.classList.remove('border-[#FF7A00]', 'bg-blue-900/20'));
+      z.addEventListener('drop', (e) => {
+        e.preventDefault();
+        z.classList.remove('border-[#FF7A00]', 'bg-blue-900/20');
+        if (e.dataTransfer.files.length > 0) {
+          processPhotoFiles(e.dataTransfer.files);
+        }
+      });
+    });
+
+    document.addEventListener('paste', (e) => {
+      const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+      if (!items) return;
+      const pastedImages = [];
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) pastedImages.push(blob);
+        }
+      }
+      if (pastedImages.length > 0) {
+        processPhotoFiles(pastedImages);
+      }
+    });
+
+    document.getElementById('btnAddManualPhotoPair').addEventListener('click', () => {
+      photoFrozenEntries.push({ amount: '', customer: '' });
+      renderPhotoUI();
+    });
+
+    function renderPreviewTable(previewRows) {
+      const tbody = document.getElementById('previewTableBody');
+      tbody.innerHTML = '';
+      previewRows.forEach(row => {
+        const tr = document.createElement('tr');
+        if (row.is_divider) {
+          tr.className = 'bg-gradient-to-r from-[#040812] via-[#0C1B3E] to-[#040812] text-cyan-300 font-bold text-center border-y-2 border-[#FF5E36]';
+          tr.innerHTML = `<td colspan="13" class="py-2.5 text-xs tracking-wider uppercase"><span class="text-[#FF7A00] mr-2">✦</span>${row.title}<span class="text-[#FF7A00] ml-2">✦</span></td>`;
+        } else {
+          tr.className = row.is_first_in_struk ? (row.is_frozen ? 'bg-cyan-950/30 font-medium' : 'bg-blue-950/25 font-medium') : 'hover:bg-slate-800/40';
+          let custBadge = '';
+          if (row.is_frozen || (row.customer.startsWith('NAV') && row.customer !== 'NAV Depok')) {
+            custBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-extrabold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 shadow-sm"><span class="mr-1">❄️</span>${row.customer}</span>`;
+          } else if (row.customer === 'NAV Depok') {
+            custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950/80 text-blue-300 border border-blue-600/30">${row.customer}</span>`;
+          } else if (row.customer === 'CASH') {
+            custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-600/30">${row.customer}</span>`;
+          } else {
+            custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700">${row.customer}</span>`;
+          }
+
+          tr.innerHTML = `
+            <td class="p-3 font-mono text-xs text-slate-300">${row.struk}</td>
+            <td class="p-3 whitespace-nowrap text-slate-300">${row.tanggal}</td>
+            <td class="p-3 whitespace-nowrap text-slate-300">${row.outlet}</td>
+            <td class="p-3 whitespace-nowrap">${custBadge}</td>
+            <td class="p-3 text-slate-200">${row.produk}</td>
+            <td class="p-3 text-right font-medium text-slate-200">${row.qty}</td>
+            <td class="p-3 text-right font-medium text-slate-200">${Number(row.harga_satuan || 0).toLocaleString()}</td>
+            <td class="p-3 text-right font-mono text-slate-400">${row.formula_harga}</td>
+            <td class="p-3 text-right font-mono font-semibold text-slate-100">${row.formula_gross || '-'}</td>
+            <td class="p-3 text-right font-mono text-slate-400">${row.formula_disc || '-'}</td>
+            <td class="p-3 text-right font-mono text-slate-400">${row.formula_tax || '-'}</td>
+            <td class="p-3 text-right font-mono font-bold text-[#38BDF8]">${row.formula_net || '-'}</td>
+            <td class="p-3 text-center text-xs font-bold text-slate-300">${row.rekening || '-'}</td>
+          `;
+        }
+        tbody.appendChild(tr);
+      });
+    }
+
     uploadForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!fileInput.files.length) {
-        alert('Silakan pilih minimal satu file Excel!');
+        alert('Silakan pilih minimal satu file Excel (.xlsx) terlebih dahulu!');
         return;
       }
 
@@ -356,6 +879,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         formData.append('file', fileInput.files[i]);
       }
       formData.append('sheet_name', document.getElementById('sheetName').value);
+      formData.append('photo_frozen_map', JSON.stringify(buildPhotoMapDict()));
 
       loadingState.classList.remove('hidden');
       resultSection.classList.add('hidden');
@@ -382,64 +906,94 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
 
         document.getElementById('statStruk').textContent = data.summary.total_struk.toLocaleString();
-        if (document.getElementById('statDepok')) {
-          document.getElementById('statDepok').textContent = (data.summary.total_depok || 0).toLocaleString();
-        }
-        if (document.getElementById('statFrozen')) {
-          document.getElementById('statFrozen').textContent = (data.summary.total_frozen || 0).toLocaleString();
-        }
-        if (document.getElementById('statFrozenGross')) {
-          document.getElementById('statFrozenGross').textContent = 'Rp ' + (data.summary.total_frozen_gross || 0).toLocaleString();
-        }
+        document.getElementById('statDepok').textContent = (data.summary.total_depok || 0).toLocaleString();
+        document.getElementById('statFrozen').textContent = (data.summary.total_frozen || 0).toLocaleString();
+        document.getElementById('statFrozenGross').textContent = 'Rp ' + (data.summary.total_frozen_gross || 0).toLocaleString();
         document.getElementById('statGross').textContent = 'Rp ' + data.summary.total_gross.toLocaleString();
         document.getElementById('statNet').textContent = 'Rp ' + data.summary.total_net.toLocaleString();
-        document.getElementById('btnDownload').href = data.download_param || data.download_url;
 
-        const tbody = document.getElementById('previewTableBody');
-        tbody.innerHTML = '';
-        data.preview_rows.forEach(row => {
-          const tr = document.createElement('tr');
-          if (row.is_divider) {
-            tr.className = 'bg-gradient-to-r from-[#040812] via-[#0C1B3E] to-[#040812] text-cyan-300 font-bold text-center border-y-2 border-[#FF5E36]';
-            tr.innerHTML = `<td colspan="13" class="py-2.5 text-xs tracking-wider uppercase"><span class="text-[#FF7A00] mr-2">✦</span>${row.title}<span class="text-[#FF7A00] ml-2">✦</span></td>`;
-          } else {
-            tr.className = row.is_first_in_struk ? (row.is_frozen ? 'bg-cyan-950/30 font-medium' : 'bg-blue-950/25 font-medium') : 'hover:bg-slate-800/40';
-            let custBadge = '';
-            if (row.is_frozen || row.customer.startsWith('NAV') && row.customer !== 'NAV Depok') {
-              custBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-extrabold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 shadow-sm"><span class="mr-1">❄️</span>${row.customer}</span>`;
-            } else if (row.customer === 'NAV Depok') {
-              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950/80 text-blue-300 border border-blue-600/30">${row.customer}</span>`;
-            } else if (row.customer === 'CASH') {
-              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-600/30">${row.customer}</span>`;
-            } else {
-              custBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700">${row.customer}</span>`;
-            }
-
-            tr.innerHTML = `
-              <td class="p-3 font-mono text-xs text-slate-300">${row.struk}</td>
-              <td class="p-3 whitespace-nowrap text-slate-300">${row.tanggal}</td>
-              <td class="p-3 whitespace-nowrap text-slate-300">${row.outlet}</td>
-              <td class="p-3 whitespace-nowrap">${custBadge}</td>
-              <td class="p-3 text-slate-200">${row.produk}</td>
-              <td class="p-3 text-right font-medium text-slate-200">${row.qty}</td>
-              <td class="p-3 text-right font-medium text-slate-200">${row.harga_satuan.toLocaleString()}</td>
-              <td class="p-3 text-right font-mono text-slate-400">${row.formula_harga}</td>
-              <td class="p-3 text-right font-mono font-semibold text-slate-100">${row.formula_gross || '-'}</td>
-              <td class="p-3 text-right font-mono text-slate-400">${row.formula_disc || '-'}</td>
-              <td class="p-3 text-right font-mono text-slate-400">${row.formula_tax || '-'}</td>
-              <td class="p-3 text-right font-mono font-bold text-[#38BDF8]">${row.formula_net || '-'}</td>
-              <td class="p-3 text-center text-xs font-bold text-slate-300">${row.rekening || '-'}</td>
-            `;
-          }
-          tbody.appendChild(tr);
-        });
+        window.currentProcessedData = data;
+        renderPreviewTable(data.preview_rows || []);
+        renderKgEditorTable(data.kg_struks_summary || [], data.has_depok);
+        renderPhotoUI();
 
         resultSection.classList.remove('hidden');
-        window.currentProcessedData = data;
 
       } catch (err) {
         loadingState.classList.add('hidden');
         alert('Terjadi kesalahan saat mengolah file: ' + err.message);
+      }
+    });
+
+    // Simpan perubahan Customer Name Kelapa Gading dari Foto / Edit Manual
+    document.getElementById('btnApplyKgCustomers').addEventListener('click', async () => {
+      if (!window.currentProcessedData) return;
+      const overrides = {};
+      document.querySelectorAll('.kg-cust-input').forEach(inp => {
+        const struk = inp.dataset.struk;
+        const val = inp.value.trim();
+        if (struk && val) overrides[struk] = val;
+      });
+
+      const btn = document.getElementById('btnApplyKgCustomers');
+      const oldLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      try {
+        const resp = await fetch('/api/rebuild-excel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            batch_id: window.currentProcessedData.batch_id,
+            sheet_name: window.currentProcessedData.sheet_name,
+            rows: window.currentProcessedData.rows,
+            customer_overrides: overrides
+          })
+        });
+        const txt = await resp.text();
+        let res;
+        try { res = JSON.parse(txt); } catch (e) { throw new Error('Respon server tidak valid (' + resp.status + ')'); }
+
+        btn.disabled = false;
+        btn.textContent = oldLabel;
+
+        if (!resp.ok) {
+          alert('Gagal memperbarui: ' + (res.error || 'Unknown error'));
+          return;
+        }
+
+        window.currentProcessedData.rows = res.rows;
+        window.currentProcessedData.excel_base64 = res.excel_base64;
+        window.currentProcessedData.preview_rows = res.preview_rows;
+        renderPreviewTable(res.preview_rows || []);
+        alert('Customer Name WDF Kelapa Gading berhasil diperbarui pada file Excel & data Google Sheets!');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = oldLabel;
+        alert('Error: ' + err.message);
+      }
+    });
+
+    // Download Excel dari Base64 Blob agar tidak pernah error File Tidak Ditemukan di Vercel
+    document.getElementById('btnDownload').addEventListener('click', () => {
+      const d = window.currentProcessedData;
+      if (!d) return;
+      if (d.excel_base64) {
+        const byteChars = atob(d.excel_base64);
+        const byteNums = new Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) {
+          byteNums[i] = byteChars.charCodeAt(i);
+        }
+        const blob = new Blob([new Uint8Array(byteNums)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = d.filename || ('FERNOVA_Rekap_' + (d.sheet_name || 'Nov') + '.xlsx');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } else {
+        window.location.href = d.download_param || d.download_url;
       }
     });
 
@@ -468,26 +1022,57 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       btn.disabled = true;
       btnText.textContent = 'Sedang Mengirim ke Google Spreadsheet...';
 
+      const syncPayload = {
+        webhook_url: url,
+        batch_id: window.currentProcessedData.batch_id,
+        sheet_name: window.currentProcessedData.sheet_name,
+        rows: window.currentProcessedData.rows,
+        has_depok: window.currentProcessedData.has_depok,
+        has_kelapa_gading: window.currentProcessedData.has_kelapa_gading
+      };
+
       try {
         const resp = await fetch('/api/sync-google-sheets', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            webhook_url: url,
-            batch_id: window.currentProcessedData.batch_id,
-            sheet_name: window.currentProcessedData.sheet_name,
-            rows: window.currentProcessedData.rows
-          })
+          body: JSON.stringify(syncPayload)
         });
-        const res = await resp.json();
+
+        const text = await resp.text();
+        let res = null;
+        try {
+          res = JSON.parse(text);
+        } catch (parseErr) {
+          // Jika server Vercel timeout (504 HTML), lakukan fallback kirim langsung ke Google Apps Script dari browser
+          if (resp.status === 504 || resp.status >= 502) {
+            await fetch(url, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                sheet_name: syncPayload.sheet_name,
+                rows: syncPayload.rows,
+                has_depok: syncPayload.has_depok,
+                has_kelapa_gading: syncPayload.has_kelapa_gading
+              })
+            });
+            btn.disabled = false;
+            btnText.textContent = 'Kirim Sekarang';
+            alert('FERNOVA SYSTEM: Data telah dikirim via jalur langsung ke Google Spreadsheet Anda! Silakan cek tab "' + syncPayload.sheet_name + '".');
+            syncModal.classList.add('hidden');
+            return;
+          }
+          throw new Error('Server mengembalikan respon tidak valid (Status ' + resp.status + ')');
+        }
+
         btn.disabled = false;
         btnText.textContent = 'Kirim Sekarang';
 
-        if (resp.ok && res.status === 'success') {
+        if (resp.ok && res && res.status === 'success') {
           alert('FERNOVA SYSTEM: Berhasil! Seluruh data transaksi dan rumusnya sudah otomatis masuk ke Google Spreadsheet Anda!');
           syncModal.classList.add('hidden');
         } else {
-          alert('Gagal mengirim ke Google Sheets: ' + (res.message || res.error || 'Unknown error'));
+          alert('Gagal mengirim ke Google Sheets: ' + ((res && (res.message || res.error)) || 'Status ' + resp.status));
         }
       } catch (e) {
         btn.disabled = false;
@@ -628,6 +1213,120 @@ def parse_frozen_report_file(wb):
                     f_map[int(gross_clean)] = cust_str
     return f_map
 
+def safe_float(val, default=0.0):
+    if val is None:
+        return default
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip()
+    if not s or s == "-":
+        return default
+    # Handle Indonesian / standard number formats like "Rp 19.000", "1,500", etc.
+    cleaned = re.sub(r"[^\d.,-]", "", s)
+    if not cleaned:
+        return default
+    if "." in cleaned and "," in cleaned:
+        if cleaned.rfind(",") > cleaned.rfind("."):
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        else:
+            cleaned = cleaned.replace(",", "")
+    elif "." in cleaned:
+        parts = cleaned.split(".")
+        if len(parts[-1]) == 3 and len(parts) > 1:
+            cleaned = cleaned.replace(".", "")
+    elif "," in cleaned:
+        parts = cleaned.split(",")
+        if len(parts[-1]) == 3 and len(parts) > 1:
+            cleaned = cleaned.replace(",", "")
+        else:
+            cleaned = cleaned.replace(",", ".")
+    try:
+        return float(cleaned)
+    except ValueError:
+        return default
+
+def build_workbook_from_rows(target_sheet, raw_rows, output_filepath=None):
+    wb_out = openpyxl.Workbook()
+    ws_out = wb_out.active
+    ws_out.title = target_sheet or "Nov"
+
+    font_bold = Font(name="Calibri", size=11, bold=True)
+    font_title = Font(name="Calibri", size=13, bold=True)
+    fill_header = PatternFill(start_color="D9E1F2", end_color="D9E1F2", fill_type="solid")
+    fill_total = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid")
+    border_thin = Side(border_style="thin", color="000000")
+    border_box = Border(left=border_thin, right=border_thin, top=border_thin, bottom=border_thin)
+
+    ws_out["A1"] = "Transaction History Report"
+    ws_out["A1"].font = font_title
+    ws_out["A2"] = "WDF PUSAT"
+    ws_out["A2"].font = font_bold
+    ws_out["N3"] = "Pembayaran"
+    ws_out["N3"].font = font_bold
+
+    header_cols = [
+        ("A", "Faktur Number"), ("B", "Date"), ("C", "Outlet"), ("D", "Jam"),
+        ("E", "Customer Name"), ("F", "Product"), ("G", "Qty"), ("H", "Harga Satuan"),
+        ("I", "Harga"), ("J", "Gross sales"), ("K", "Disc"), ("L", "Tax"),
+        ("M", "Net Sales"), ("N", "Tanggal"), ("O", "Dana Tunai"),
+        ("P", "Dana Masuk Rek BCA"), ("Q", "Dana Masuk Rek PT"),
+        ("R", "Dana Masuk Rek BRI"), ("S", "Nilai Admin Online"),
+        ("T", "Nilai di Report Merchant")
+    ]
+
+    for col_letter, title in header_cols:
+        cell = ws_out[f"{col_letter}4"]
+        cell.value = title
+        cell.font = font_bold
+        cell.fill = fill_header
+        cell.border = border_box
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    start_data_row = 6
+    curr_row = start_data_row
+
+    for row_vals in raw_rows:
+        for c_idx in range(20):
+            val = row_vals[c_idx] if c_idx < len(row_vals) else ""
+            if val == "" or val is None:
+                continue
+            if c_idx in (10, 11) and val == "0":
+                val = 0.0
+            elif c_idx == 10 and isinstance(val, str) and val.isdigit():
+                val = float(val)
+            ws_out.cell(row=curr_row, column=c_idx + 1, value=val)
+        curr_row += 1
+
+    last_data_row = max(start_data_row, curr_row - 1)
+
+    ws_out["A5"] = "TOTAL"
+    ws_out["A5"].font = font_bold
+    ws_out["A5"].fill = fill_total
+
+    for c in ["I", "J", "K", "L", "M", "O", "P", "Q", "R", "S"]:
+        cell = ws_out[f"{c}5"]
+        cell.value = f"=SUM({c}{start_data_row}:{c}{last_data_row})"
+        cell.font = font_bold
+        cell.fill = fill_total
+        cell.number_format = "#,##0"
+
+    for r in range(start_data_row, last_data_row + 1):
+        for col_name in ["G", "H", "I", "J", "K", "L", "M", "O", "P", "Q", "R", "S"]:
+            ws_out[f"{col_name}{r}"].number_format = "#,##0"
+
+    for col in ws_out.columns:
+        col_letter = get_column_letter(col[0].column)
+        max_len = max(len(str(cell.value or "")) for cell in col[:15])
+        ws_out.column_dimensions[col_letter].width = max(max_len + 4, 12)
+
+    buf = io.BytesIO()
+    wb_out.save(buf)
+    excel_bytes = buf.getvalue()
+    if output_filepath:
+        with open(output_filepath, "wb") as f_out:
+            f_out.write(excel_bytes)
+    return base64.b64encode(excel_bytes).decode("ascii")
+
 def execute_process_file():
     uploaded_files = request.files.getlist("file")
     if not uploaded_files or uploaded_files[0].filename == "":
@@ -635,6 +1334,21 @@ def execute_process_file():
 
     target_sheet = request.form.get("sheet_name", "Nov").strip()
     batch_id = str(uuid.uuid4())[:8]
+
+    # Peta Customer Name hasil bacaan foto (dari frontend OCR / input manual)
+    photo_frozen_map = {}
+    raw_photo_map = request.form.get("photo_frozen_map", "").strip()
+    if raw_photo_map:
+        try:
+            parsed_pm = json.loads(raw_photo_map)
+            if isinstance(parsed_pm, dict):
+                for k, v in parsed_pm.items():
+                    amt = int(round(safe_float(k, 0)))
+                    cust = str(v or "").strip()
+                    if amt > 0 and cust:
+                        photo_frozen_map[amt] = cust
+        except Exception:
+            pass
 
     orders = defaultdict(list)
     order_order = []
@@ -644,17 +1358,33 @@ def execute_process_file():
         for file in uploaded_files:
             if not file.filename:
                 continue
+            fname_lower = file.filename.lower()
+            # Lewati file gambar jika tidak sengaja ikut terpilih di input Excel
+            if fname_lower.endswith((".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")):
+                continue
+            if not fname_lower.endswith((".xlsx", ".xlsm")):
+                return jsonify({"error": f"Format file '{file.filename}' tidak didukung. Harap gunakan file Excel (.xlsx) export dari POS kasir, sedangkan untuk foto silakan masukkan di kotak Foto Kelapa Gading."}), 400
+
             raw_path = os.path.join(UPLOAD_DIR, f"{batch_id}_{file.filename}")
             file.save(raw_path)
 
-            wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
+            try:
+                wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
+            except Exception as load_err:
+                return jsonify({"error": f"Gagal membaca file Excel '{file.filename}'. Pastikan file adalah .xlsx asli yang tidak rusak ({str(load_err)})"}), 400
+
             ws_raw = wb_raw.active
 
-            # Cek apakah ini file Report Penjualan Frozen (punya sheet summary atau tanpa kolom No. Struk)
-            is_frozen_report = any("summary" in name.lower() for name in wb_raw.sheetnames)
-            first_row_vals = [str(ws_raw.cell(1, col).value or "") for col in range(1, 10)]
+            # Cari baris header yang mengandung "No. Struk" atau "Tanggal" (cek baris 1 s/d 5)
+            header_row_idx = None
+            for cand_r in range(1, min(6, ws_raw.max_row + 1)):
+                row_vals = [str(ws_raw.cell(cand_r, col).value or "").strip() for col in range(1, min(15, ws_raw.max_column + 1))]
+                if "No. Struk" in row_vals or "Faktur Number" in row_vals:
+                    header_row_idx = cand_r
+                    break
 
-            if is_frozen_report or ("No. Struk" not in first_row_vals and "Tanggal" not in first_row_vals):
+            is_frozen_report = any("summary" in name.lower() for name in wb_raw.sheetnames)
+            if is_frozen_report or header_row_idx is None:
                 parsed_f = parse_frozen_report_file(wb_raw)
                 if parsed_f:
                     dynamic_frozen_map.update(parsed_f)
@@ -662,7 +1392,7 @@ def execute_process_file():
 
             headers = {}
             for col in range(1, ws_raw.max_column + 1):
-                val = ws_raw.cell(row=1, column=col).value
+                val = ws_raw.cell(row=header_row_idx, column=col).value
                 if val:
                     headers[str(val).strip()] = col
 
@@ -680,35 +1410,52 @@ def execute_process_file():
             col_kode_byr = headers.get("Kode Pembayaran", 23)
             col_metode   = headers.get("Metode Pembayaran", 24)
 
-            for r in range(2, ws_raw.max_row + 1):
+            for r in range(header_row_idx + 1, ws_raw.max_row + 1):
                 struk = ws_raw.cell(row=r, column=col_struk).value
                 if not struk:
                     continue
                 struk = str(struk).strip()
+                if not struk or struk.lower() in ("total", "no. struk"):
+                    continue
                 if struk not in orders:
                     order_order.append(struk)
 
                 outlet_val = str(ws_raw.cell(row=r, column=col_outlet).value or "WDF DEPOK").strip()
+                tgl_raw = ws_raw.cell(row=r, column=col_tanggal).value
+                if isinstance(tgl_raw, (datetime.date, datetime.datetime)):
+                    tgl_str = tgl_raw.strftime("%d-%m-%Y")
+                else:
+                    tgl_str = str(tgl_raw or "").strip()
+
+                jam_raw = ws_raw.cell(row=r, column=col_jam).value
+                if isinstance(jam_raw, (datetime.time, datetime.datetime)):
+                    jam_str = jam_raw.strftime("%H:%M:%S")
+                else:
+                    jam_str = str(jam_raw or "").strip()
+
                 row_data = {
                     "struk": struk,
-                    "tanggal": str(ws_raw.cell(row=r, column=col_tanggal).value or ""),
-                    "jam": str(ws_raw.cell(row=r, column=col_jam).value or ""),
+                    "tanggal": tgl_str,
+                    "jam": jam_str,
                     "outlet": outlet_val,
                     "pelanggan": str(ws_raw.cell(row=r, column=col_pelanggan).value or "").strip(),
                     "produk": str(ws_raw.cell(row=r, column=col_produk).value or "").strip(),
-                    "qty": float(ws_raw.cell(row=r, column=col_qty).value or 1),
-                    "harga_satuan": float(ws_raw.cell(row=r, column=col_harga).value or 0),
-                    "disc_produk": float(ws_raw.cell(row=r, column=col_disc_p).value or 0),
-                    "disc_transaksi": float(ws_raw.cell(row=r, column=col_disc_t).value or 0),
-                    "raw_pajak": float(ws_raw.cell(row=r, column=col_tax).value or 0),
+                    "qty": safe_float(ws_raw.cell(row=r, column=col_qty).value, 1.0),
+                    "harga_satuan": safe_float(ws_raw.cell(row=r, column=col_harga).value, 0.0),
+                    "disc_produk": safe_float(ws_raw.cell(row=r, column=col_disc_p).value, 0.0),
+                    "disc_transaksi": safe_float(ws_raw.cell(row=r, column=col_disc_t).value, 0.0),
+                    "raw_pajak": safe_float(ws_raw.cell(row=r, column=col_tax).value, 0.0),
                     "kode_bayar": str(ws_raw.cell(row=r, column=col_kode_byr).value or "").strip(),
                     "metode_bayar": str(ws_raw.cell(row=r, column=col_metode).value or "").strip()
                 }
                 orders[struk].append(row_data)
 
+        if not order_order:
+            return jsonify({"error": "Tidak ada data transaksi kasir (kolom No. Struk) yang ditemukan di file Excel yang dipilih."}), 400
+
         # Pisahkan transaksi menjadi 2 kelompok:
-        # 1. Kelompok WDF Depok & Reguler (dine-in, takeaway, cash, transfer, semanggi, bali)
-        # 2. Kelompok WDF Kelapa Gading & Frozen (berada di bawah WDF Depok dengan 3 baris pemisah)
+        # 1. Kelompok WDF Depok & Reguler (di atas)
+        # 2. Kelompok WDF Kelapa Gading & Frozen (SELALU berada di bawah WDF Depok dengan 3 baris pemisah)
         depok_struks = [s for s in order_order if not is_kelapa_gading_struk(orders[s])]
         kg_struks = [s for s in order_order if is_kelapa_gading_struk(orders[s])]
 
@@ -722,47 +1469,10 @@ def execute_process_file():
         if kg_struks:
             struk_groups.append(("KELAPA_GADING", kg_struks))
 
-        wb_out = openpyxl.Workbook()
-        ws_out = wb_out.active
-        ws_out.title = target_sheet
-
-        font_bold = Font(name="Calibri", size=11, bold=True)
-        font_title = Font(name="Calibri", size=13, bold=True)
-        fill_header = PatternFill(start_color="D9E1F2", end_color="D9E1F2", fill_type="solid")
-        fill_total = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid")
-        border_thin = Side(border_style="thin", color="000000")
-        border_box = Border(left=border_thin, right=border_thin, top=border_thin, bottom=border_thin)
-
-        ws_out["A1"] = "Transaction History Report"
-        ws_out["A1"].font = font_title
-        ws_out["A2"] = "WDF PUSAT"
-        ws_out["A2"].font = font_bold
-        ws_out["N3"] = "Pembayaran"
-        ws_out["N3"].font = font_bold
-
-        header_cols = [
-            ("A", "Faktur Number"), ("B", "Date"), ("C", "Outlet"), ("D", "Jam"),
-            ("E", "Customer Name"), ("F", "Product"), ("G", "Qty"), ("H", "Harga Satuan"),
-            ("I", "Harga"), ("J", "Gross sales"), ("K", "Disc"), ("L", "Tax"),
-            ("M", "Net Sales"), ("N", "Tanggal"), ("O", "Dana Tunai"),
-            ("P", "Dana Masuk Rek BCA"), ("Q", "Dana Masuk Rek PT"),
-            ("R", "Dana Masuk Rek BRI"), ("S", "Nilai Admin Online"),
-            ("T", "Nilai di Report Merchant")
-        ]
-
-        for col_letter, title in header_cols:
-            cell = ws_out[f"{col_letter}4"]
-            cell.value = title
-            cell.font = font_bold
-            cell.fill = fill_header
-            cell.border = border_box
-            cell.alignment = Alignment(horizontal="center", vertical="center")
-
         curr_row = 6
-        start_data_row = curr_row
-
         preview_rows = []
         raw_rows_for_sync = []
+        kg_struks_summary = []
         total_gross_nominal = 0
         total_net_nominal = 0
 
@@ -773,7 +1483,7 @@ def execute_process_file():
                 raw_rows_for_sync.extend([[""] * 20, [""] * 20, [""] * 20])
                 preview_rows.append({
                     "is_divider": True,
-                    "title": "--- Pemisah 3 Baris Kosong: Kelompok Transaksi Frozen Kelapa Gading ---"
+                    "title": "--- Pemisah 3 Baris Kosong: Kelompok WDF Kelapa Gading / Frozen (Di Bawah WDF Depok) ---"
                 })
 
             group_preview_count = 0
@@ -801,23 +1511,45 @@ def execute_process_file():
                 raw_explicit_disc = sum(it["disc_produk"] + it["disc_transaksi"] for it in items)
 
                 if is_kelapa_gading:
-                    if pelanggan_str and "nav" in pelanggan_str.lower() and pelanggan_str.lower() != "nav kelapa gading":
+                    gross_key = int(round(inv_gross_nominal))
+                    match_source = "unmatched"
+                    if gross_key in photo_frozen_map:
+                        customer_name = photo_frozen_map[gross_key]
+                        match_source = "photo"
+                    elif pelanggan_str and "nav" in pelanggan_str.lower() and pelanggan_str.lower() != "nav kelapa gading":
                         customer_name = pelanggan_str
+                        match_source = "pos"
+                    elif gross_key in dynamic_frozen_map:
+                        customer_name = dynamic_frozen_map[gross_key]
+                        match_source = "report_file"
                     else:
-                        # Cocokkan nama cabang dari Report Penjualan Frozen (berdasarkan nominal bruto faktur)
-                        gross_key = int(round(inv_gross_nominal))
                         is_nov = target_sheet.lower().startswith("nov")
                         if is_nov:
-                            matched_cust = dynamic_frozen_map.get(gross_key) or BUILTIN_FROZEN_NOV_MAP.get(gross_key) or BUILTIN_FROZEN_OKT_MAP.get(gross_key)
+                            matched_cust = BUILTIN_FROZEN_NOV_MAP.get(gross_key) or BUILTIN_FROZEN_OKT_MAP.get(gross_key)
                         else:
-                            matched_cust = dynamic_frozen_map.get(gross_key) or BUILTIN_FROZEN_OKT_MAP.get(gross_key) or BUILTIN_FROZEN_NOV_MAP.get(gross_key)
+                            matched_cust = BUILTIN_FROZEN_OKT_MAP.get(gross_key) or BUILTIN_FROZEN_NOV_MAP.get(gross_key)
 
                         if matched_cust:
                             customer_name = matched_cust
+                            match_source = "ledger"
                         elif pelanggan_str:
                             customer_name = f"NAV {pelanggan_str}"
+                            match_source = "pos"
                         else:
                             customer_name = "NAV Kelapa Gading"
+                            match_source = "unmatched"
+
+                    kg_struks_summary.append({
+                        "struk": struk,
+                        "tanggal": first_item["tanggal"],
+                        "jam": first_item["jam"],
+                        "outlet": outlet_str,
+                        "gross": gross_key,
+                        "item_count": len(items),
+                        "sample_product": first_item["produk"],
+                        "customer": customer_name,
+                        "match_source": match_source
+                    })
                     transaction_type = "KELAPA_GADING"
                     rekening_label = "Rek PT"
 
@@ -891,16 +1623,6 @@ def execute_process_file():
 
                 for idx, item in enumerate(items):
                     r = curr_row
-                    ws_out[f"A{r}"] = item["struk"]
-                    ws_out[f"B{r}"] = item["tanggal"]
-                    ws_out[f"C{r}"] = item["outlet"]
-                    ws_out[f"D{r}"] = item["jam"]
-                    ws_out[f"E{r}"] = customer_name
-                    ws_out[f"F{r}"] = item["produk"]
-                    ws_out[f"G{r}"] = item["qty"]
-                    ws_out[f"H{r}"] = item["harga_satuan"]
-                    ws_out[f"I{r}"] = f"=G{r}*H{r}"
-
                     formula_gross = ""
                     formula_disc = ""
                     formula_tax = ""
@@ -909,34 +1631,11 @@ def execute_process_file():
 
                     if idx == 0:
                         formula_gross = f"=SUM(I{r})" if first_row_inv == last_row_inv else f"=SUM(I{first_row_inv}:I{last_row_inv})"
-                        ws_out[f"J{r}"] = formula_gross
-
                         formula_disc = disc_formula_str
-                        if formula_disc == "0":
-                            ws_out[f"K{r}"] = 0.0
-                        else:
-                            ws_out[f"K{r}"] = formula_disc
-
                         formula_tax = tax_formula_str
-                        if formula_tax == "0":
-                            ws_out[f"L{r}"] = 0.0
-                        else:
-                            ws_out[f"L{r}"] = formula_tax
-
                         formula_net = f"=J{r}-K{r}+L{r}"
-                        ws_out[f"M{r}"] = formula_net
-                        ws_out[f"N{r}"] = item["tanggal"]
-
-                        if transaction_type == "CASH":
-                            ws_out[f"O{r}"] = f"=M{r}"
-                        elif transaction_type in ["TRANSFER", "BALI"]:
-                            ws_out[f"P{r}"] = f"=M{r}"
-                        elif transaction_type == "MALL_SEMANGGI":
+                        if transaction_type == "MALL_SEMANGGI":
                             admin_formula_str = f"=(M{r}*25%)+(M{r}*0.781%)"
-                            ws_out[f"S{r}"] = admin_formula_str
-                            ws_out[f"R{r}"] = f"=M{r}-S{r}"
-                        else:
-                            ws_out[f"Q{r}"] = f"=M{r}"
 
                     row_sync = [
                         item["struk"], item["tanggal"], item["outlet"], item["jam"],
@@ -979,31 +1678,9 @@ def execute_process_file():
 
                     curr_row += 1
 
-        last_data_row = curr_row - 1
-
-        ws_out["A5"] = "TOTAL"
-        ws_out["A5"].font = font_bold
-        ws_out["A5"].fill = fill_total
-
-        for c in ["I", "J", "K", "L", "M", "O", "P", "Q", "R", "S"]:
-            cell = ws_out[f"{c}5"]
-            cell.value = f"=SUM({c}{start_data_row}:{c}{last_data_row})"
-            cell.font = font_bold
-            cell.fill = fill_total
-            cell.number_format = "#,##0"
-
-        for r in range(start_data_row, last_data_row + 1):
-            for col_name in ["G", "H", "I", "J", "K", "L", "M", "O", "P", "Q", "R", "S"]:
-                ws_out[f"{col_name}{r}"].number_format = "#,##0"
-
-        for col in ws_out.columns:
-            col_letter = get_column_letter(col[0].column)
-            max_len = max(len(str(cell.value or "")) for cell in col[:15])
-            ws_out.column_dimensions[col_letter].width = max(max_len + 4, 12)
-
         output_filename = f"FERNOVA_Rekap_{target_sheet}_{batch_id}.xlsx"
         output_filepath = os.path.join(EXPORT_DIR, output_filename)
-        wb_out.save(output_filepath)
+        excel_base64 = build_workbook_from_rows(target_sheet, raw_rows_for_sync, output_filepath)
 
         BATCH_CACHE[batch_id] = {
             "sheet_name": target_sheet,
@@ -1014,8 +1691,13 @@ def execute_process_file():
             "status": "success",
             "batch_id": batch_id,
             "sheet_name": target_sheet,
+            "filename": output_filename,
             "download_url": f"/api/download/{output_filename}",
             "download_param": f"/?download={output_filename}",
+            "excel_base64": excel_base64,
+            "has_depok": len(depok_struks) > 0,
+            "has_kelapa_gading": len(kg_struks) > 0,
+            "kg_struks_summary": kg_struks_summary,
             "summary": {
                 "total_struk": len(order_order),
                 "total_items": sum(len(v) for v in orders.values()),
@@ -1032,12 +1714,120 @@ def execute_process_file():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+def execute_rebuild_excel():
+    data = request.json or {}
+    target_sheet = str(data.get("sheet_name", "Nov")).strip()
+    rows = data.get("rows") or []
+    overrides = data.get("customer_overrides") or {}
+    batch_id = data.get("batch_id") or str(uuid.uuid4())[:8]
+
+    if not rows:
+        return jsonify({"error": "Data baris tidak ditemukan."}), 400
+
+    updated_rows = []
+    for row in rows:
+        r_copy = list(row)
+        struk = str(r_copy[0] or "").strip() if len(r_copy) > 0 else ""
+        if struk and struk in overrides and str(overrides[struk]).strip():
+            r_copy[4] = str(overrides[struk]).strip()
+        updated_rows.append(r_copy)
+
+    # Rebuild preview_rows (ambil maksimal 12 dari Depok dan 12 dari Kelapa Gading)
+    preview_rows = []
+    depok_cnt = 0
+    kg_cnt = 0
+    divider_added = False
+    seen_struk = set()
+
+    for r_copy in updated_rows:
+        if not r_copy[0]:
+            if not divider_added and depok_cnt > 0:
+                preview_rows.append({
+                    "is_divider": True,
+                    "title": "--- Pemisah 3 Baris Kosong: Kelompok WDF Kelapa Gading / Frozen (Di Bawah WDF Depok) ---"
+                })
+                divider_added = True
+            continue
+
+        struk = str(r_copy[0])
+        is_first = struk not in seen_struk
+        seen_struk.add(struk)
+        outlet_str = str(r_copy[2] or "")
+        prod_str = str(r_copy[5] or "")
+        is_kg = ("KELAPA GADING" in outlet_str.upper()) or ("frozen" in prod_str.lower())
+
+        if is_kg:
+            if not divider_added and depok_cnt > 0:
+                preview_rows.append({
+                    "is_divider": True,
+                    "title": "--- Pemisah 3 Baris Kosong: Kelompok WDF Kelapa Gading / Frozen (Di Bawah WDF Depok) ---"
+                })
+                divider_added = True
+            if kg_cnt >= 12:
+                continue
+            kg_cnt += 1
+        else:
+            if depok_cnt >= 12:
+                continue
+            depok_cnt += 1
+
+        rekening = ""
+        if is_first:
+            if r_copy[14]:
+                rekening = "Dana Tunai"
+            elif r_copy[15]:
+                rekening = "Rek BCA"
+            elif r_copy[17]:
+                rekening = "Rek BRI/Mandiri"
+            else:
+                rekening = "Rek PT"
+
+        preview_rows.append({
+            "is_divider": False,
+            "is_first_in_struk": is_first,
+            "struk": struk,
+            "tanggal": r_copy[1],
+            "outlet": outlet_str,
+            "customer": r_copy[4],
+            "is_frozen": is_kg,
+            "produk": prod_str,
+            "qty": r_copy[6],
+            "harga_satuan": r_copy[7],
+            "formula_harga": r_copy[8],
+            "formula_gross": r_copy[9],
+            "formula_disc": r_copy[10] if r_copy[10] != "" else "0",
+            "formula_tax": r_copy[11] if r_copy[11] != "" else "0",
+            "formula_net": r_copy[12],
+            "rekening": rekening
+        })
+
+    output_filename = f"FERNOVA_Rekap_{target_sheet}_{batch_id}.xlsx"
+    output_filepath = os.path.join(EXPORT_DIR, output_filename)
+    excel_base64 = build_workbook_from_rows(target_sheet, updated_rows, output_filepath)
+
+    BATCH_CACHE[batch_id] = {
+        "sheet_name": target_sheet,
+        "rows": updated_rows
+    }
+
+    return jsonify({
+        "status": "success",
+        "filename": output_filename,
+        "download_url": f"/api/download/{output_filename}",
+        "download_param": f"/?download={output_filename}",
+        "excel_base64": excel_base64,
+        "rows": updated_rows,
+        "preview_rows": preview_rows
+    })
+
 def execute_sync():
     data = request.json or {}
     webhook_url = data.get("webhook_url") or DEFAULT_WEBHOOK_URL
     batch_id = data.get("batch_id")
     sheet_name = data.get("sheet_name", "Nov")
     rows = data.get("rows")
+    has_depok = data.get("has_depok", True)
+    has_kelapa_gading = data.get("has_kelapa_gading", False)
 
     # Validasi URL: jika user memasukkan link docs.google.com biasa atau kosong, gunakan DEFAULT_WEBHOOK_URL
     if not webhook_url or "docs.google.com/spreadsheets" in webhook_url:
@@ -1053,7 +1843,9 @@ def execute_sync():
 
     payload = json.dumps({
         "sheet_name": sheet_name,
-        "rows": rows
+        "rows": rows,
+        "has_depok": has_depok,
+        "has_kelapa_gading": has_kelapa_gading
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -1066,6 +1858,9 @@ def execute_sync():
         with urllib.request.urlopen(req, timeout=45) as resp:
             resp_body = resp.read().decode("utf-8")
             return jsonify({"status": "success", "message": "Data berhasil dikirim ke Google Spreadsheet", "google_response": resp_body})
+    except urllib.error.HTTPError as he:
+        err_body = he.read().decode("utf-8", errors="ignore")[:300]
+        return jsonify({"error": f"Google Apps Script HTTP {he.code}: {err_body}"}), 500
     except Exception as e:
         return jsonify({"error": f"Gagal menghubungi Google Apps Script: {str(e)}"}), 500
 
@@ -1081,6 +1876,8 @@ def execute_download(filename):
 @app.route("/api/index.py", methods=["GET", "POST"])
 @app.route("/api/process", methods=["GET", "POST"])
 @app.route("/process", methods=["GET", "POST"])
+@app.route("/api/rebuild-excel", methods=["POST"])
+@app.route("/rebuild-excel", methods=["POST"])
 @app.route("/api/sync-google-sheets", methods=["GET", "POST"])
 @app.route("/sync-google-sheets", methods=["GET", "POST"])
 def universal_handler():
@@ -1088,6 +1885,9 @@ def universal_handler():
         if "file" in request.files or len(request.files) > 0:
             return execute_process_file()
         elif request.is_json:
+            body = request.json or {}
+            if "customer_overrides" in body or "/rebuild-excel" in request.path:
+                return execute_rebuild_excel()
             return execute_sync()
 
     dl_name = request.args.get("download")
@@ -1105,10 +1905,14 @@ def universal_handler():
 def download_route(filename):
     return execute_download(filename)
 
+@app.route("/api/rebuild-excel", methods=["POST"])
+@app.route("/rebuild-excel", methods=["POST"])
+def rebuild_route():
+    return execute_rebuild_excel()
+
 @app.route("/api/sync-google-sheets", methods=["POST"])
 @app.route("/sync-google-sheets", methods=["POST"])
 def sync_route():
-    return execute_sync()
     return execute_sync()
 
 @app.errorhandler(404)
@@ -1116,7 +1920,10 @@ def handle_404(e):
     if request.method == "POST":
         if "file" in request.files or len(request.files) > 0:
             return execute_process_file()
-        elif request.is_json and "webhook_url" in (request.json or {}):
+        elif request.is_json:
+            body = request.json or {}
+            if "customer_overrides" in body or "/rebuild-excel" in request.path:
+                return execute_rebuild_excel()
             return execute_sync()
     if request.method == "GET" and not request.path.startswith("/api/download"):
         return render_template_string(HTML_TEMPLATE, logo_uri=FERNOVA_LOGO_DATA_URI)
