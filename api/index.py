@@ -72,25 +72,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <!-- Top Accent Bar: Electric Blue via Cyan to Fiery Orange -->
   <div class="h-1 w-full bg-gradient-to-r from-[#0052D4] via-[#00D2FF] via-[#FFB703] to-[#FF5E36] shadow-sm"></div>
 
-  <header class="bg-[#080E1C]/85 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 shadow-lg shadow-black/40">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-      <div class="flex items-center space-x-3.5">
-        <div class="h-12 flex items-center">
-          <img src="{{ logo_uri }}" alt="FERNOVA Logo" class="h-11 w-auto object-contain hover:scale-105 transition-transform drop-shadow-[0_0_12px_rgba(0,210,255,0.3)]">
-        </div>
+  <header class="bg-[#080E1C]/90 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-30 shadow-lg shadow-black/40">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <img src="{{ logo_uri }}" alt="FERNOVA Logo" class="h-10 w-auto object-contain hover:scale-105 transition-transform drop-shadow-[0_0_12px_rgba(0,210,255,0.28)]">
         <div>
           <div class="flex items-center space-x-2">
-            <span class="font-black text-xl text-white tracking-wider leading-none">FERNOVA</span>
-            <span class="px-2 py-0.5 text-[9px] font-black bg-gradient-to-r from-[#0052D4] to-[#00D2FF] text-white rounded uppercase tracking-widest shadow-sm">SYSTEM v2.5</span>
+            <span class="font-black text-lg sm:text-xl text-white tracking-wider leading-none">FERNOVA</span>
+            <span class="px-2 py-0.5 text-[9px] font-black bg-gradient-to-r from-[#0052D4] to-[#00D2FF] text-white rounded-md uppercase tracking-widest shadow-sm">SYSTEM v2.5</span>
           </div>
           <p class="text-[10px] font-extrabold tracking-widest text-[#FF7A00] mt-0.5 uppercase">IDEAS • CRAFT • EVOLVE</p>
         </div>
       </div>
-      <div class="flex items-center space-x-2">
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#0C1B33] text-[#38BDF8] border border-cyan-500/30 shadow-sm">
-          <span class="mr-1.5 text-sm">❄️</span> Sistem Frozen Aktif
+      <div class="flex items-center flex-wrap gap-2">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold bg-[#0C1B33] text-[#38BDF8] border border-cyan-500/30">
+          <span class="mr-1.5">❄️</span> Frozen Auto-Match
         </span>
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#0B251F] text-emerald-400 border border-emerald-500/30 shadow-sm">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold bg-[#0B251F] text-emerald-400 border border-emerald-500/30">
           <span class="w-2 h-2 mr-1.5 bg-emerald-400 rounded-full animate-pulse"></span>
           Google Sheets Ready
         </span>
@@ -98,68 +96,55 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 md:py-8 space-y-7">
     
-    <div class="bg-[#0B132B]/80 backdrop-blur-md rounded-3xl border border-slate-800/90 p-6 md:p-9 shadow-2xl border-glow-dark relative overflow-hidden">
-      <!-- Glow Orbs inside card -->
-      <div class="absolute -top-16 -right-16 w-56 h-56 bg-gradient-to-bl from-blue-500/10 via-cyan-400/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
-      <div class="absolute -bottom-16 -left-16 w-56 h-56 bg-gradient-to-tr from-orange-500/10 via-amber-400/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
+    <!-- Main Upload Card -->
+    <div class="bg-[#0B132B]/85 backdrop-blur-md rounded-3xl border border-slate-800/90 p-5 sm:p-8 shadow-2xl border-glow-dark relative overflow-hidden">
+      <div class="absolute -top-20 -right-20 w-60 h-60 bg-gradient-to-bl from-blue-500/10 via-cyan-400/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
+      <div class="absolute -bottom-20 -left-20 w-60 h-60 bg-gradient-to-tr from-orange-500/10 via-amber-400/10 to-transparent rounded-full blur-2xl pointer-events-none"></div>
 
-      <div class="max-w-xl mx-auto text-center space-y-2 mb-7 relative z-10">
-        <div class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-bold text-slate-300 mb-1">
-          <span class="text-[#FF7A00]">✦</span>
-          <span>ENTERPRISE POS RECONCILIATION</span>
-        </div>
-        <h2 class="text-3xl font-black text-white tracking-tight">Olah & Rekap Transaksi POS</h2>
-        <p class="text-sm text-slate-400 leading-relaxed">Upload file riwayat transaksi POS (.xlsx) Depok & Kelapa Gading untuk dikonversi otomatis ke format master laporan lengkap dengan rumus.</p>
-      </div>
-
-      <!-- Banner Sistem Frozen Kelapa Gading FERNOVA -->
-      <div class="max-w-xl mx-auto mb-6 p-4 rounded-2xl bg-gradient-to-r from-[#0C1B38]/90 via-[#0E172A]/80 to-[#23171B]/50 border border-blue-500/30 shadow-lg flex items-start space-x-3.5 text-left relative z-10">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0052D4] to-[#00D2FF] text-white flex items-center justify-center text-xl shadow-lg shadow-blue-500/30 shrink-0">
-          ❄️
-        </div>
-        <div class="text-xs text-slate-300 leading-relaxed">
-          <span class="font-black text-white block text-sm mb-0.5 flex items-center">
-            <span>FERNOVA Frozen & Branch Intelligence Engine</span>
-            <span class="ml-2 text-[10px] px-1.5 py-0.2 bg-orange-950/80 text-[#FF7A00] border border-orange-500/40 font-bold rounded">Auto-Match</span>
-          </span>
-          Sistem secara cerdas memeriksa seluruh produk berawalan <strong>Frozen</strong> atau transaksi <strong>Kelapa Gading</strong>, mencocokkan total bruto per faktur ke buku besar <em>Report Penjualan Frozen</em> (Nov & Okt) untuk memetakan nama cabang NAV asli (seperti <em>NAV Blok M, NAV Citraland, NAV Artha Gading, NAV Buah Batu Bandung</em>, dll). Transaksi Kelapa Gading ditaruh rapi di bawah dengan 3 baris pemisah kosong.
+      <div class="max-w-2xl mx-auto text-center space-y-2.5 mb-6 relative z-10">
+        <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Olah & Rekap Transaksi POS</h2>
+        <p class="text-xs sm:text-sm text-slate-400">Upload file WDF Depok & Kelapa Gading — sistem otomatis memisahkan posisi, mencocokkan cabang NAV, dan menyusun rumus.</p>
+        <div class="flex items-center justify-center flex-wrap gap-2 pt-1">
+          <span class="px-2.5 py-1 rounded-lg bg-[#08152E] border border-blue-500/25 text-[11px] font-bold text-[#38BDF8]">🏢 WDF Depok (Atas)</span>
+          <span class="px-2.5 py-1 rounded-lg bg-[#07243D]/70 border border-cyan-500/25 text-[11px] font-bold text-[#00D2FF]">❄️ Kelapa Gading / Frozen (Bawah)</span>
+          <span class="px-2.5 py-1 rounded-lg bg-[#1A1320] border border-orange-500/25 text-[11px] font-bold text-[#FF7A00]">✦ Semua Format Tabel</span>
         </div>
       </div>
 
-      <form id="uploadForm" class="max-w-xl mx-auto space-y-5 relative z-10">
-        <div id="dropZone" class="block border-2 border-dashed border-blue-500/30 hover:border-[#FF7A00] bg-[#070D1D]/70 hover:bg-[#0C152B]/90 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-inner relative overflow-hidden">
-          <input type="file" id="fileInput" name="file" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" title="Klik atau tarik file Excel (.xlsx) ke sini">
-          <div class="w-16 h-16 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-transform pointer-events-none">
-            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+      <form id="uploadForm" class="max-w-2xl mx-auto space-y-4 relative z-10">
+        <!-- Dropzone Excel / Tabel -->
+        <div id="dropZone" class="block border-2 border-dashed border-blue-500/35 hover:border-[#FF7A00] bg-[#070D1D]/80 hover:bg-[#0C152B]/90 rounded-2xl p-6 sm:p-7 text-center transition-all cursor-pointer group shadow-inner relative overflow-hidden">
+          <input type="file" id="fileInput" name="file" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" title="Klik atau tarik file tabel / Excel ke sini">
+          <div class="w-12 h-12 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform pointer-events-none">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
-          <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors pointer-events-none">Klik untuk memilih file Tabel / Excel atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1 pointer-events-none">Mendukung semua format tabel: .xlsx, .xls, .csv, .tsv, .html, .json (bisa pilih banyak file)</p>
-          <span class="inline-block mt-3 px-4 py-1.5 rounded-xl text-xs font-bold bg-blue-600/30 text-[#38BDF8] border border-blue-400/30 pointer-events-none">📁 Pilih File Tabel / Excel</span>
+          <p id="fileNameDisplay" class="font-extrabold text-white text-sm sm:text-base group-hover:text-[#38BDF8] transition-colors pointer-events-none">Klik untuk memilih file Tabel / Excel atau tarik ke sini</p>
+          <p class="text-[11px] text-slate-400 mt-1 pointer-events-none">Mendukung .xlsx, .xls, .csv, .tsv, .html, .json (bisa pilih banyak file sekaligus atau satu per satu)</p>
         </div>
         <div id="excelFileChips" class="hidden flex flex-wrap items-center gap-2"></div>
 
-        <!-- Kotak Masukan Foto Customer Name (Khusus WDF Kelapa Gading) -->
-        <div id="kgPhotoFormCard" class="rounded-2xl border border-cyan-500/30 bg-[#071124]/80 p-4 space-y-3 transition-all">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-2">
-              <span class="text-lg">📸</span>
+        <!-- Kotak Foto Customer Name (Khusus WDF Kelapa Gading) -->
+        <div id="kgPhotoFormCard" class="rounded-2xl border border-slate-800 bg-[#071022]/85 p-3.5 sm:p-4 space-y-2.5 transition-all">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center space-x-2.5">
+              <div class="w-8 h-8 rounded-xl bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center text-base shrink-0">📸</div>
               <div>
-                <p class="text-xs font-extrabold text-[#38BDF8]">Input Foto Customer Name (WDF Kelapa Gading)</p>
-                <p class="text-[11px] text-slate-400">Upload atau Paste (<kbd class="px-1 py-0.5 bg-slate-800 rounded text-[10px]">Ctrl+V</kbd>) foto Report Frozen / daftar nama NAV</p>
+                <p class="text-xs font-extrabold text-slate-200">Foto Customer Name Kelapa Gading <span class="text-[10px] font-semibold text-slate-400">(Opsional)</span></p>
+                <p class="text-[11px] text-slate-400">Upload atau Paste (<kbd class="px-1 py-0.5 bg-slate-800 rounded text-[10px]">Ctrl+V</kbd>) foto daftar NAV / Report Frozen</p>
               </div>
             </div>
-            <label for="photoInputForm" id="btnTriggerPhotoForm" class="cursor-pointer px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#0052D4] to-[#00D2FF] hover:opacity-90 text-white shadow">
+            <label for="photoInputForm" id="btnTriggerPhotoForm" class="cursor-pointer px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0D2144] hover:bg-[#132E5E] text-[#38BDF8] border border-cyan-500/30 transition shrink-0">
               + Pilih Foto
             </label>
             <input type="file" id="photoInputForm" accept="image/*" multiple class="sr-only">
           </div>
 
-          <div id="photoDropZoneForm" class="border border-dashed border-cyan-500/30 hover:border-[#FF7A00] rounded-xl p-3 text-center cursor-pointer bg-[#050A16]/70 transition">
-            <p id="photoStatusForm" class="text-[11px] text-slate-400">Tarik foto (.jpg/.png) ke sini, klik pilih foto, atau tekan Ctrl+V</p>
+          <div id="photoDropZoneForm" class="border border-dashed border-slate-700 hover:border-[#FF7A00] rounded-xl px-3 py-2 text-center cursor-pointer bg-[#050A16]/60 transition">
+            <p id="photoStatusForm" class="text-[11px] text-slate-400">Tarik foto (.jpg/.png) ke sini, klik + Pilih Foto, atau tekan Ctrl+V</p>
             <div id="photoOcrProgressForm" class="hidden mt-2">
               <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                 <div id="photoOcrBarForm" class="bg-gradient-to-r from-[#00D2FF] to-[#FF7A00] h-1.5 transition-all" style="width: 0%"></div>
@@ -175,100 +160,133 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <span class="text-[11px] font-bold text-emerald-400" id="photoParsedCountLabel">0 pasang Customer & Nominal terdeteksi dari foto</span>
               <button type="button" id="btnAddManualPhotoPair" class="text-[11px] font-bold text-[#38BDF8] hover:underline">+ Tambah Baris</button>
             </div>
-            <div id="photoParsedRowsForm" class="max-h-40 overflow-y-auto space-y-1.5 pr-1"></div>
+            <div id="photoParsedRowsForm" class="max-h-36 overflow-y-auto space-y-1.5 pr-1"></div>
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1.5">Target Nama Sheet di Master Spreadsheet</label>
-          <select id="sheetName" name="sheet_name" class="w-full bg-[#080E1C] border border-slate-700 rounded-xl px-3.5 py-3 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[#0052D4]">
-            <option value="Nov" selected>Nov (November)</option>
-            <option value="Okt">Okt (Oktober)</option>
-            <option value="Des">Des (Desember)</option>
-            <option value="Jan">Jan (Januari)</option>
-            <option value="Feb">Feb (Februari)</option>
-            <option value="Mar">Mar (Maret)</option>
-            <option value="April">April</option>
-            <option value="Mei">Mei</option>
-            <option value="Juni">Juni</option>
-            <option value="Juli">Juli</option>
-            <option value="Agust">Agust (Agustus)</option>
-            <option value="Sept">Sept (September)</option>
-          </select>
-          <p class="text-[11px] text-slate-400 mt-1">Diskon, pajak, dan rekening bank dihitung otomatis berdasarkan jenis transaksi dan outlet.</p>
+        <!-- Bar Kontrol Target Sheet & Tombol Proses -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
+          <div class="sm:col-span-5">
+            <label class="block text-[11px] font-bold text-slate-400 mb-1.5 uppercase tracking-wider">Target Sheet Master</label>
+            <select id="sheetName" name="sheet_name" class="w-full bg-[#070D1D] border border-slate-700/90 rounded-xl px-3.5 py-3 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-[#0052D4]">
+              <option value="Nov" selected>Nov (November)</option>
+              <option value="Okt">Okt (Oktober)</option>
+              <option value="Des">Des (Desember)</option>
+              <option value="Jan">Jan (Januari)</option>
+              <option value="Feb">Feb (Februari)</option>
+              <option value="Mar">Mar (Maret)</option>
+              <option value="April">April</option>
+              <option value="Mei">Mei</option>
+              <option value="Juni">Juni</option>
+              <option value="Juli">Juli</option>
+              <option value="Agust">Agust (Agustus)</option>
+              <option value="Sept">Sept (September)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-7">
+            <button type="submit" id="btnProses" class="w-full bg-gradient-to-r from-[#0052D4] via-[#2563EB] to-[#00D2FF] hover:from-[#0041A8] hover:to-[#00B4D8] text-white font-extrabold py-3 px-6 rounded-xl shadow-lg shadow-blue-500/25 transition-all transform hover:-translate-y-0.5 flex items-center justify-center space-x-2">
+              <span>Olah Data & Buat Rumus Otomatis</span>
+              <span class="text-orange-200">✦</span>
+            </button>
+          </div>
         </div>
-
-        <button type="submit" id="btnProses" class="w-full bg-gradient-to-r from-[#0052D4] via-[#2563EB] to-[#00D2FF] hover:from-[#0041A8] hover:to-[#00B4D8] text-white font-extrabold py-3.5 px-6 rounded-xl shadow-lg shadow-blue-500/30 transition-all transform hover:-translate-y-0.5 flex items-center justify-center space-x-2">
-          <span>Olah Data & Buat Rumus Otomatis</span>
-          <span class="text-orange-300">✦</span>
-        </button>
       </form>
     </div>
 
-    <div id="loadingState" class="hidden text-center py-12">
-      <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-[#00D2FF] border-t-transparent shadow-lg shadow-cyan-500/20"></div>
-      <p class="mt-4 text-sm font-bold text-slate-200">Sedang memproses formula & mencocokkan data Frozen...</p>
+    <div id="loadingState" class="hidden text-center py-10">
+      <div class="inline-block animate-spin rounded-full h-11 w-11 border-4 border-[#00D2FF] border-t-transparent shadow-lg shadow-cyan-500/20"></div>
+      <p class="mt-3 text-sm font-bold text-slate-200">Sedang mengidentifikasi file & menyusun rumus otomatis...</p>
     </div>
 
     <div id="resultSection" class="hidden space-y-6">
       
       <!-- 5 Metric Cards Gelap -->
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div class="bg-[#0B132B]/80 backdrop-blur-sm p-5 rounded-2xl border border-slate-800 shadow-lg">
-          <p class="text-xs font-bold text-slate-400">Total Transaksi</p>
-          <p id="statStruk" class="text-2xl font-black text-white mt-1">0</p>
-          <span class="text-[11px] text-slate-500">Total struk gabungan</span>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        <div class="bg-[#0B132B]/90 p-4 sm:p-5 rounded-2xl border border-slate-800 border-t-2 border-t-slate-400 shadow-lg">
+          <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Struk</p>
+          <p id="statStruk" class="text-2xl font-black text-white mt-1 tabular-nums">0</p>
+          <span class="text-[11px] text-slate-500">Transaksi gabungan</span>
         </div>
-        <div class="bg-[#08152E]/90 p-5 rounded-2xl border border-blue-900/60 shadow-lg">
-          <p class="text-xs font-bold text-[#38BDF8]">Transaksi Depok</p>
-          <p id="statDepok" class="text-2xl font-black text-[#38BDF8] mt-1">0</p>
-          <span class="text-[11px] text-slate-500">Reguler / Atas</span>
+        <div class="bg-[#08152E]/90 p-4 sm:p-5 rounded-2xl border border-blue-900/50 border-t-2 border-t-[#38BDF8] shadow-lg">
+          <p class="text-[11px] font-bold text-[#38BDF8] uppercase tracking-wider">WDF Depok</p>
+          <p id="statDepok" class="text-2xl font-black text-[#38BDF8] mt-1 tabular-nums">0</p>
+          <span class="text-[11px] text-slate-500">Posisi atas (baris 6+)</span>
         </div>
-        <div class="bg-gradient-to-br from-[#07243D]/90 to-[#1C162E]/90 p-5 rounded-2xl border border-cyan-500/40 shadow-lg">
-          <p class="text-xs font-bold text-[#00D2FF] flex items-center"><span class="mr-1">❄️</span> Frozen KG</p>
-          <p id="statFrozen" class="text-2xl font-black text-[#00D2FF] mt-1">0</p>
-          <span id="statFrozenGross" class="text-[11px] text-[#FF7A00] font-black">Rp 0</span>
+        <div class="bg-gradient-to-br from-[#07243D]/90 to-[#14172E]/90 p-4 sm:p-5 rounded-2xl border border-cyan-500/35 border-t-2 border-t-[#00D2FF] shadow-lg">
+          <p class="text-[11px] font-bold text-[#00D2FF] uppercase tracking-wider flex items-center"><span class="mr-1">❄️</span> Frozen KG</p>
+          <p id="statFrozen" class="text-2xl font-black text-[#00D2FF] mt-1 tabular-nums">0</p>
+          <span id="statFrozenGross" class="text-[11px] text-[#FF7A00] font-extrabold tabular-nums">Rp 0</span>
         </div>
-        <div class="bg-[#1C111E]/90 p-5 rounded-2xl border border-orange-900/50 shadow-lg">
-          <p class="text-xs font-bold text-[#FF5E36]">Gross Sales</p>
-          <p id="statGross" class="text-2xl font-black text-[#FF5E36] mt-1">Rp 0</p>
-          <span class="text-[11px] text-slate-500">Baris 5 Rumus =SUM</span>
+        <div class="bg-[#18111E]/90 p-4 sm:p-5 rounded-2xl border border-orange-900/45 border-t-2 border-t-[#FF5E36] shadow-lg">
+          <p class="text-[11px] font-bold text-[#FF5E36] uppercase tracking-wider">Gross Sales</p>
+          <p id="statGross" class="text-xl sm:text-2xl font-black text-[#FF5E36] mt-1 tabular-nums">Rp 0</p>
+          <span class="text-[11px] text-slate-500">Total bruto faktur</span>
         </div>
-        <div class="bg-[#0A1F1B]/90 p-5 rounded-2xl border border-emerald-900/50 shadow-lg">
-          <p class="text-xs font-bold text-emerald-400">Net Sales</p>
-          <p id="statNet" class="text-2xl font-black text-emerald-400 mt-1">Rp 0</p>
+        <div class="col-span-2 sm:col-span-1 bg-[#0A1F1B]/90 p-4 sm:p-5 rounded-2xl border border-emerald-900/45 border-t-2 border-t-emerald-400 shadow-lg">
+          <p class="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Net Sales</p>
+          <p id="statNet" class="text-xl sm:text-2xl font-black text-emerald-400 mt-1 tabular-nums">Rp 0</p>
           <span class="text-[11px] text-slate-500">Setelah diskon & pajak</span>
         </div>
       </div>
 
+      <!-- Action Hero Card -->
+      <div class="bg-gradient-to-r from-[#070E20] via-[#0B1736] to-[#121C3D] text-white rounded-3xl p-5 sm:p-7 shadow-2xl border border-blue-900/60 relative overflow-hidden">
+        <div class="absolute -right-10 -top-10 w-44 h-44 bg-[#00D2FF]/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute right-40 -bottom-10 w-44 h-44 bg-[#FF5E36]/15 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="flex flex-col md:flex-row items-center justify-between gap-5 relative z-10">
+          <div class="space-y-1 text-center md:text-left">
+            <div class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/20 text-[#00D2FF] text-[10px] font-bold border border-blue-400/30 uppercase tracking-wider">
+              <span>✦</span>
+              <span>FERNOVA FORMULA ENGINE</span>
+            </div>
+            <h3 class="text-xl sm:text-2xl font-black tracking-tight text-white">Hasil Rekap Siap dengan Formula Presisi</h3>
+            <p class="text-xs text-slate-300 max-w-xl">Rumus Gross Sales, Diskon outlet, Pajak PB1, Net Sales, dan alokasi rekening bank sudah tersusun otomatis.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto shrink-0">
+            <button type="button" id="btnDownload" class="w-full sm:w-auto text-center bg-slate-800/90 hover:bg-slate-700 text-white font-extrabold px-5 py-3 rounded-xl shadow transition flex items-center justify-center space-x-2 border border-slate-700 text-sm">
+              <svg class="w-4 h-4 text-[#38BDF8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              <span>Download Excel (.xlsx)</span>
+            </button>
+            <button type="button" id="btnOpenSyncModal" class="w-full sm:w-auto text-center bg-gradient-to-r from-[#FF7A00] via-[#FF5E36] to-[#EA580C] hover:from-[#E66900] hover:to-[#C2410C] text-white font-extrabold px-6 py-3 rounded-xl shadow-lg shadow-orange-500/25 transition flex items-center justify-center space-x-2 transform hover:-translate-y-0.5 text-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
+              </svg>
+              <span>Kirim ke Google Sheets</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Panel Khusus WDF Kelapa Gading: Posisi di bawah WDF Depok + Input Foto Customer Name -->
-      <div id="kgResultEditorCard" class="hidden bg-[#0B132B]/90 backdrop-blur-md rounded-3xl border border-cyan-500/40 p-6 shadow-2xl space-y-5">
+      <div id="kgResultEditorCard" class="hidden bg-[#0B132B]/90 backdrop-blur-md rounded-3xl border border-cyan-500/35 p-5 sm:p-6 shadow-2xl space-y-5">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div class="flex items-start space-x-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0052D4] to-[#00D2FF] flex items-center justify-center text-xl shrink-0">📸</div>
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0052D4] to-[#00D2FF] flex items-center justify-center text-xl shrink-0 shadow">📸</div>
             <div>
               <h3 class="font-black text-white text-base">Customer Name WDF Kelapa Gading (Input via Foto / Manual)</h3>
               <p id="kgPlacementNotice" class="text-xs text-cyan-300 font-semibold mt-0.5"></p>
             </div>
           </div>
-          <div class="flex items-center space-x-2">
-            <button type="button" id="btnUploadPhotoResult" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0C1E3E] hover:bg-[#132B56] text-[#38BDF8] border border-cyan-500/40 transition">
+          <div class="flex items-center flex-wrap gap-2">
+            <button type="button" id="btnUploadPhotoResult" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0C1E3E] hover:bg-[#132B56] text-[#38BDF8] border border-cyan-500/35 transition">
               📸 Upload / Ganti Foto
             </button>
             <button type="button" id="btnApplyKgCustomers" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#FF7A00] to-[#EA580C] hover:opacity-90 text-white shadow-lg shadow-orange-500/20 transition">
-              💾 Simpan Customer Name & Update Excel
+              💾 Simpan & Update Excel
             </button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Kolom Kiri: Preview Foto & Status OCR -->
           <div class="lg:col-span-5 space-y-3">
             <div id="kgResultPhotoDrop" class="border-2 border-dashed border-cyan-500/30 hover:border-[#FF7A00] rounded-2xl p-4 bg-[#050A16]/80 text-center cursor-pointer transition min-h-[180px] flex flex-col items-center justify-center">
               <div id="kgResultPhotoEmpty" class="space-y-2">
                 <span class="text-3xl block">🖼️</span>
                 <p class="text-xs font-bold text-slate-300">Belum ada foto dimasukkan</p>
-                <p class="text-[11px] text-slate-500">Klik di sini, drag foto, atau tekan <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">Ctrl+V</kbd> untuk menempel foto daftar customer Kelapa Gading</p>
+                <p class="text-[11px] text-slate-500">Klik di sini, drag foto, atau tekan <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">Ctrl+V</kbd></p>
               </div>
               <div id="kgResultPhotoGallery" class="hidden w-full space-y-2"></div>
             </div>
@@ -277,11 +295,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
           </div>
 
-          <!-- Kolom Kanan: Daftar Struk Kelapa Gading & Customer Name -->
           <div class="lg:col-span-7 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-slate-300">Daftar Struk Kelapa Gading (<span id="kgStrukCount">0</span> transaksi)</span>
-              <span class="text-[11px] text-slate-400">Ketik langsung atau pilih dari saran cabang NAV</span>
+              <span class="text-[11px] text-slate-400">Ketik langsung atau pilih saran cabang NAV</span>
             </div>
             <div id="kgStrukTableContainer" class="max-h-[340px] overflow-y-auto rounded-xl border border-slate-800 bg-[#050A16]/90 divide-y divide-slate-800/70"></div>
           </div>
@@ -302,67 +319,35 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <option value="NAV Kelapa Gading">
       </datalist>
 
-      <!-- Action Hero Card (Deep Midnight dengan Cyan & Orange Glow) -->
-      <div class="bg-gradient-to-r from-[#070E20] via-[#0B1736] to-[#121C3D] text-white rounded-3xl p-6 md:p-8 shadow-2xl border border-blue-900/70 relative overflow-hidden">
-        <!-- Glow Orbs -->
-        <div class="absolute -right-10 -top-10 w-48 h-48 bg-[#00D2FF]/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute right-40 -bottom-10 w-48 h-48 bg-[#FF5E36]/20 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div class="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
-          <div class="space-y-1.5 text-center md:text-left">
-            <div class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/20 text-[#00D2FF] text-[11px] font-bold border border-blue-400/30">
-              <span>✦</span>
-              <span>FERNOVA FORMULA ENGINE</span>
-            </div>
-            <h3 class="text-2xl font-black tracking-tight text-white">Hasil Rekap Siap dengan Formula Presisi!</h3>
-            <p class="text-xs text-slate-300 max-w-xl leading-relaxed">Seluruh formula Gross Sales (=SUM), Diskon outlet, Pajak PB1, Penjualan Bersih, dan alokasi rekening multi-bank telah dihitung otomatis.</p>
-          </div>
-          <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto shrink-0">
-            <button type="button" id="btnDownload" class="w-full sm:w-auto text-center bg-slate-800/90 hover:bg-slate-700 text-white font-extrabold px-6 py-3.5 rounded-xl shadow transition flex items-center justify-center space-x-2 border border-slate-700">
-              <svg class="w-5 h-5 text-[#38BDF8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-              </svg>
-              <span>Download Excel (.xlsx)</span>
-            </button>
-            <button type="button" id="btnOpenSyncModal" class="w-full sm:w-auto text-center bg-gradient-to-r from-[#FF7A00] via-[#FF5E36] to-[#EA580C] hover:from-[#E66900] hover:to-[#C2410C] text-white font-extrabold px-6 py-3.5 rounded-xl shadow-lg shadow-orange-500/30 transition flex items-center justify-center space-x-2 transform hover:-translate-y-0.5">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
-              </svg>
-              <span>Kirim ke Google Sheets</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
       <!-- Preview Data Table Tema Gelap -->
       <div class="bg-[#0B132B]/90 backdrop-blur-sm rounded-3xl border border-slate-800 overflow-hidden shadow-2xl">
-        <div class="px-6 py-4.5 border-b border-slate-800 flex items-center justify-between bg-[#080E1C]/80">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-[#080E1C]/90">
           <div>
             <h4 class="font-extrabold text-white text-base">Preview Data Hasil Rekap</h4>
-            <p class="text-xs text-slate-400">Menampilkan sampel baris dari Depok dan Kelapa Gading (Frozen)</p>
+            <p class="text-xs text-slate-400">Menampilkan sampel baris dari WDF Depok (atas) & Kelapa Gading (bawah)</p>
           </div>
-          <span class="text-xs px-3 py-1 bg-[#0D1B36] font-bold rounded-full text-[#38BDF8] border border-blue-900/60 shadow-sm">Urut Kronologis Ascending</span>
+          <span class="text-[11px] px-3 py-1 bg-[#0D1B36] font-bold rounded-full text-[#38BDF8] border border-blue-900/60">Urut Kronologis Ascending</span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-[#050A16] text-slate-200 font-bold border-b border-slate-800">
+        <div class="overflow-x-auto max-h-[520px]">
+          <table class="w-full text-left text-xs border-collapse tabular-nums">
+            <thead class="bg-[#050A16] text-slate-200 font-bold border-b border-slate-800 sticky top-0 z-10">
               <tr>
-                <th class="p-3">Faktur</th>
-                <th class="p-3">Tanggal</th>
-                <th class="p-3">Outlet</th>
-                <th class="p-3">Customer</th>
-                <th class="p-3">Produk</th>
-                <th class="p-3 text-right">Qty</th>
-                <th class="p-3 text-right">Harga Satuan</th>
-                <th class="p-3 text-right">Formula Harga</th>
-                <th class="p-3 text-right">Gross Sales</th>
-                <th class="p-3 text-right">Disc</th>
-                <th class="p-3 text-right">Tax</th>
-                <th class="p-3 text-right">Net Sales</th>
-                <th class="p-3 text-center">Rekening</th>
+                <th class="px-3.5 py-3">Faktur</th>
+                <th class="px-3.5 py-3">Tanggal</th>
+                <th class="px-3.5 py-3">Outlet</th>
+                <th class="px-3.5 py-3">Customer</th>
+                <th class="px-3.5 py-3">Produk</th>
+                <th class="px-3.5 py-3 text-right">Qty</th>
+                <th class="px-3.5 py-3 text-right">Harga Satuan</th>
+                <th class="px-3.5 py-3 text-right">Formula Harga</th>
+                <th class="px-3.5 py-3 text-right">Gross Sales</th>
+                <th class="px-3.5 py-3 text-right">Disc</th>
+                <th class="px-3.5 py-3 text-right">Tax</th>
+                <th class="px-3.5 py-3 text-right">Net Sales</th>
+                <th class="px-3.5 py-3 text-center">Rekening</th>
               </tr>
             </thead>
-            <tbody id="previewTableBody" class="divide-y divide-slate-800/80 text-slate-300">
+            <tbody id="previewTableBody" class="divide-y divide-slate-800/70 text-slate-300">
             </tbody>
           </table>
         </div>
