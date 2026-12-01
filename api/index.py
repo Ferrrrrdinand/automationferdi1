@@ -122,16 +122,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
 
       <form id="uploadForm" class="max-w-xl mx-auto space-y-5 relative z-10">
-        <div id="dropZone" class="border-2 border-dashed border-blue-500/30 hover:border-[#FF7A00] bg-[#070D1D]/70 hover:bg-[#0C152B]/90 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-inner">
-          <input type="file" id="fileInput" name="file" accept=".xlsx,.xlsm" multiple class="hidden">
+        <label for="fileInput" id="dropZone" class="block border-2 border-dashed border-blue-500/30 hover:border-[#FF7A00] bg-[#070D1D]/70 hover:bg-[#0C152B]/90 rounded-2xl p-8 text-center transition-all cursor-pointer group shadow-inner relative">
+          <input type="file" id="fileInput" name="file" accept=".xlsx,.xlsm,.xls" multiple class="sr-only">
           <div class="w-16 h-16 bg-gradient-to-tr from-[#0052D4] via-[#4364F7] to-[#00D2FF] text-white rounded-2xl flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-transform">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
           <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors">Klik untuk memilih file Excel atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1">Bisa pilih file POS Depok + Kelapa Gading sekaligus (.xlsx)</p>
-        </div>
+          <p class="text-xs text-slate-400 mt-1">Bisa pilih file POS Depok + Kelapa Gading sekaligus atau satu per satu (.xlsx)</p>
+        </label>
+        <div id="excelFileChips" class="hidden flex flex-wrap items-center gap-2"></div>
 
         <!-- Kotak Masukan Foto Customer Name (Khusus WDF Kelapa Gading) -->
         <div id="kgPhotoFormCard" class="rounded-2xl border border-cyan-500/30 bg-[#071124]/80 p-4 space-y-3 transition-all">
@@ -143,10 +144,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 <p class="text-[11px] text-slate-400">Upload atau Paste (<kbd class="px-1 py-0.5 bg-slate-800 rounded text-[10px]">Ctrl+V</kbd>) foto Report Frozen / daftar nama NAV</p>
               </div>
             </div>
-            <button type="button" id="btnTriggerPhotoForm" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#0052D4] to-[#00D2FF] hover:opacity-90 text-white shadow">
+            <label for="photoInputForm" id="btnTriggerPhotoForm" class="cursor-pointer px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#0052D4] to-[#00D2FF] hover:opacity-90 text-white shadow">
               + Pilih Foto
-            </button>
-            <input type="file" id="photoInputForm" accept="image/*" multiple class="hidden">
+            </label>
+            <input type="file" id="photoInputForm" accept="image/*" multiple class="sr-only">
           </div>
 
           <div id="photoDropZoneForm" class="border border-dashed border-cyan-500/30 hover:border-[#FF7A00] rounded-xl p-3 text-center cursor-pointer bg-[#050A16]/70 transition">
@@ -416,14 +417,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" async defer></script>
   <script>
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
     const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const excelFileChips = document.getElementById('excelFileChips');
     const uploadForm = document.getElementById('uploadForm');
     const loadingState = document.getElementById('loadingState');
     const resultSection = document.getElementById('resultSection');
+
+    // State File Excel (mendukung pilih sekaligus maupun satu per satu)
+    let selectedExcelFiles = [];
 
     // State Foto Kelapa Gading & Peta Hasil OCR
     let uploadedPhotos = []; // [{ url, name }]
@@ -731,14 +736,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       });
     }
 
-    function updateFileNames(files) {
-      if (files.length === 1) {
-        fileNameDisplay.textContent = files[0].name;
-      } else if (files.length > 1) {
-        fileNameDisplay.textContent = `${files.length} file dipilih: ` + Array.from(files).map(f => f.name).join(', ');
+    function renderExcelFilesUI() {
+      if (selectedExcelFiles.length === 0) {
+        fileNameDisplay.textContent = 'Klik untuk memilih file Excel atau tarik ke sini';
+        excelFileChips.classList.add('hidden');
+        excelFileChips.innerHTML = '';
+      } else {
+        fileNameDisplay.textContent = selectedExcelFiles.length === 1
+          ? selectedExcelFiles[0].name
+          : `${selectedExcelFiles.length} file Excel dipilih`;
+        excelFileChips.classList.remove('hidden');
+        excelFileChips.innerHTML = '';
+        selectedExcelFiles.forEach((f, idx) => {
+          const chip = document.createElement('span');
+          chip.className = 'inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#0B1B36] text-cyan-300 border border-cyan-500/30';
+          chip.innerHTML = `<span>📄 ${f.name}</span><button type="button" onclick="removeExcelFile(${idx})" class="text-slate-400 hover:text-red-400 font-black ml-1">&times;</button>`;
+          excelFileChips.appendChild(chip);
+        });
       }
       // Highlight kotak foto jika ada file Kelapa Gading / Frozen
-      const hasKgFile = Array.from(files).some(f => /kelapa|gading|frozen|riwayat-transaksi-/i.test(f.name));
+      const hasKgFile = selectedExcelFiles.some(f => /kelapa|gading|frozen|riwayat-transaksi-/i.test(f.name));
       const photoCard = document.getElementById('kgPhotoFormCard');
       if (hasKgFile) {
         photoCard.classList.add('ring-2', 'ring-[#00D2FF]', 'shadow-lg', 'shadow-cyan-500/20');
@@ -747,41 +764,44 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
     }
 
-    dropZone.addEventListener('click', () => fileInput.click());
+    window.removeExcelFile = function(idx) {
+      selectedExcelFiles.splice(idx, 1);
+      renderExcelFilesUI();
+    };
+
+    function addExcelFiles(fileList) {
+      for (const f of Array.from(fileList)) {
+        if (f.type && f.type.startsWith('image/')) {
+          processPhotoFiles([f]);
+          continue;
+        }
+        const exists = selectedExcelFiles.some(x => x.name === f.name && x.size === f.size);
+        if (!exists) {
+          selectedExcelFiles.push(f);
+        }
+      }
+      renderExcelFilesUI();
+    }
+
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('bg-blue-900/30'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-blue-900/30'));
     dropZone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropZone.classList.remove('bg-blue-900/30');
-      if (e.dataTransfer.files.length > 0) {
-        const dtExcel = new DataTransfer();
-        const imgFiles = [];
-        for (const f of e.dataTransfer.files) {
-          if (f.type.startsWith('image/')) {
-            imgFiles.push(f);
-          } else {
-            dtExcel.items.add(f);
-          }
-        }
-        if (dtExcel.files.length > 0) {
-          fileInput.files = dtExcel.files;
-          updateFileNames(dtExcel.files);
-        }
-        if (imgFiles.length > 0) {
-          processPhotoFiles(imgFiles);
-        }
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        addExcelFiles(e.dataTransfer.files);
       }
     });
 
     fileInput.addEventListener('change', () => {
-      if (fileInput.files.length > 0) {
-        updateFileNames(fileInput.files);
+      if (fileInput.files && fileInput.files.length > 0) {
+        addExcelFiles(fileInput.files);
+        fileInput.value = '';
       }
     });
 
     // Event Listener Foto Kelapa Gading (Form & Result Panel & Paste Ctrl+V)
     const photoInputForm = document.getElementById('photoInputForm');
-    document.getElementById('btnTriggerPhotoForm').addEventListener('click', () => photoInputForm.click());
     document.getElementById('photoDropZoneForm').addEventListener('click', () => photoInputForm.click());
     document.getElementById('btnUploadPhotoResult').addEventListener('click', () => photoInputForm.click());
     document.getElementById('kgResultPhotoDrop').addEventListener('click', () => photoInputForm.click());
@@ -869,14 +889,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     uploadForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!fileInput.files.length) {
+      if (!selectedExcelFiles.length) {
         alert('Silakan pilih minimal satu file Excel (.xlsx) terlebih dahulu!');
         return;
       }
 
       const formData = new FormData();
-      for (let i = 0; i < fileInput.files.length; i++) {
-        formData.append('file', fileInput.files[i]);
+      for (let i = 0; i < selectedExcelFiles.length; i++) {
+        formData.append('file', selectedExcelFiles[i]);
       }
       formData.append('sheet_name', document.getElementById('sheetName').value);
       formData.append('photo_frozen_map', JSON.stringify(buildPhotoMapDict()));
