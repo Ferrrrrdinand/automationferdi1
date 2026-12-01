@@ -1,6 +1,7 @@
 import os
 import re
 import io
+import csv
 import base64
 import datetime
 import uuid
@@ -8,11 +9,17 @@ import json
 import tempfile
 import urllib.request
 import urllib.error
+from html.parser import HTMLParser
 from collections import defaultdict
 from flask import Flask, render_template_string, request, jsonify, send_file
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+
+try:
+    import xlrd
+except ImportError:
+    xlrd = None
 
 app = Flask(__name__)
 
@@ -129,9 +136,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
-          <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors pointer-events-none">Klik untuk memilih file Excel atau tarik ke sini</p>
-          <p class="text-xs text-slate-400 mt-1 pointer-events-none">Bisa pilih file POS Depok + Kelapa Gading sekaligus atau satu per satu (.xlsx)</p>
-          <span class="inline-block mt-3 px-4 py-1.5 rounded-xl text-xs font-bold bg-blue-600/30 text-[#38BDF8] border border-blue-400/30 pointer-events-none">📁 Pilih File Excel (.xlsx)</span>
+          <p id="fileNameDisplay" class="font-extrabold text-white text-base group-hover:text-[#38BDF8] transition-colors pointer-events-none">Klik untuk memilih file Tabel / Excel atau tarik ke sini</p>
+          <p class="text-xs text-slate-400 mt-1 pointer-events-none">Mendukung semua format tabel: .xlsx, .xls, .csv, .tsv, .html, .json (bisa pilih banyak file)</p>
+          <span class="inline-block mt-3 px-4 py-1.5 rounded-xl text-xs font-bold bg-blue-600/30 text-[#38BDF8] border border-blue-400/30 pointer-events-none">📁 Pilih File Tabel / Excel</span>
         </div>
         <div id="excelFileChips" class="hidden flex flex-wrap items-center gap-2"></div>
 
@@ -1210,6 +1217,163 @@ BUILTIN_FROZEN_NOV_MAP = {
     3010000: 'NAV Blok M'
 }
 
+class SimpleHTMLTableParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_td = False
+        self.current_row = []
+        self.rows = []
+        self.current_cell = []
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t == "tr":
+            self.current_row = []
+        elif t in ("td", "th"):
+            self.in_td = True
+            self.current_cell = []
+
+    def handle_data(self, data):
+        if self.in_td:
+            self.current_cell.append(data)
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in ("td", "th") and self.in_td:
+            self.in_td = False
+            self.current_row.append("".join(self.current_cell).strip())
+        elif t == "tr":
+            if any(c != "" for c in self.current_row):
+                self.rows.append(self.current_row)
+            self.current_row = []
+
+def decode_text_bytes(raw_bytes):
+    for enc in ("utf-8-sig", "utf-8", "cp1252", "latin-1"):
+        try:
+            return raw_bytes.decode(enc)
+        except Exception:
+            continue
+    return raw_bytes.decode("utf-8", errors="ignore")
+
+def read_any_table_sheets(raw_bytes, filename):
+    """Membaca berbagai format tabel (.xlsx, .xls, .csv, .tsv, .txt, .html, .json) menjadi dict {sheet_name: 2D_rows}."""
+    fname = (filename or "").lower()
+    sheets = {}
+
+    # 1. ZIP / OOXML (.xlsx, .xlsm)
+    if raw_bytes[:2] == b"PK" or fname.endswith((".xlsx", ".xlsm")):
+        try:
+            wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), data_only=True)
+            for sname in wb.sheetnames:
+                ws = wb[sname]
+                srows = []
+                for r in range(1, ws.max_row + 1):
+                    row_vals = [ws.cell(r, c).value for c in range(1, ws.max_column + 1)]
+                    if any(v is not None and str(v).strip() != "" for v in row_vals):
+                        srows.append(row_vals)
+                sheets[sname] = srows
+            return sheets
+        except Exception:
+            pass
+
+    # 2. Legacy Binary Excel (.xls OLE2) via xlrd
+    if (raw_bytes[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" or fname.endswith(".xls")) and xlrd is not None:
+        try:
+            book = xlrd.open_workbook(file_contents=raw_bytes)
+            for sname in book.sheet_names():
+                sh = book.sheet_by_name(sname)
+                srows = []
+                for r in range(sh.nrows):
+                    row_vals = []
+                    for c in range(sh.ncols):
+                        cell = sh.cell(r, c)
+                        val = cell.value
+                        if cell.ctype == xlrd.XL_CELL_DATE:
+                            try:
+                                dt = xlrd.xldate_as_datetime(val, book.datemode)
+                                val = dt
+                            except Exception:
+                                pass
+                        row_vals.append(val)
+                    if any(v is not None and str(v).strip() != "" for v in row_vals):
+                        srows.append(row_vals)
+                sheets[sname] = srows
+            return sheets
+        except Exception:
+            pass
+
+    # 3. Text-based formats (HTML table, JSON, CSV/TSV/semicolon/pipe)
+    text = decode_text_bytes(raw_bytes).strip()
+    if not text:
+        return {}
+
+    # 3a. HTML Table (termasuk .xls hasil export HTML)
+    if "<table" in text.lower() or ("<tr" in text.lower() and "<td" in text.lower()):
+        parser = SimpleHTMLTableParser()
+        parser.feed(text)
+        if parser.rows:
+            return {"Sheet1": parser.rows}
+
+    # 3b. JSON Table (list of dicts or 2D list)
+    if text.startswith("[") or text.startswith("{"):
+        try:
+            obj = json.loads(text)
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    if isinstance(v, list):
+                        obj = v
+                        break
+            if isinstance(obj, list) and len(obj) > 0:
+                if isinstance(obj[0], dict):
+                    keys = list(dict.fromkeys(k for item in obj if isinstance(item, dict) for k in item.keys()))
+                    srows = [keys] + [[item.get(k, "") for k in keys] for item in obj if isinstance(item, dict)]
+                    return {"Sheet1": srows}
+                elif isinstance(obj[0], list):
+                    return {"Sheet1": obj}
+        except Exception:
+            pass
+
+    # 3c. Delimited Text (CSV, TSV, semicolon, pipe)
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if lines:
+        sample = "\n".join(lines[:10])
+        best_delim = ","
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+            best_delim = dialect.delimiter
+        except Exception:
+            counts = {d: sample.count(d) for d in (",", ";", "\t", "|")}
+            best_delim = max(counts, key=counts.get)
+            if counts[best_delim] == 0:
+                best_delim = "\t" if "\t" in sample else ","
+        reader = csv.reader(io.StringIO(text), delimiter=best_delim)
+        srows = [row for row in reader if any(str(c).strip() != "" for c in row)]
+        if srows and max(len(r) for r in srows) >= 2:
+            return {"Sheet1": srows}
+
+    return {}
+
+def parse_frozen_report_rows(rows):
+    f_map = {}
+    for row in rows:
+        if len(row) < 3:
+            continue
+        # Cari kolom NAV ... dan nominal di baris
+        cust_str = ""
+        gross_clean = 0
+        for idx, cell in enumerate(row):
+            s = str(cell or "").strip()
+            if not cust_str and s.lower().startswith("nav"):
+                cust_str = s
+            elif cust_str and not gross_clean:
+                val = safe_float(cell, 0)
+                if val >= 10000:
+                    gross_clean = val
+                    break
+        if cust_str and gross_clean > 0:
+            f_map[int(round(gross_clean))] = cust_str
+    return f_map
+
 def parse_frozen_report_file(wb):
     f_map = {}
     summary_ws = None
@@ -1220,22 +1384,69 @@ def parse_frozen_report_file(wb):
     if not summary_ws:
         summary_ws = wb.active
 
-    for r in range(1, summary_ws.max_row + 1):
-        val_b = summary_ws.cell(r, 2).value
-        val_c = summary_ws.cell(r, 3).value
-        if val_b and val_c:
-            cust_str = str(val_b).strip()
-            if cust_str.lower().startswith("nav"):
-                gross_clean = 0
-                if isinstance(val_c, (int, float)):
-                    gross_clean = float(val_c)
-                else:
-                    digits = re.sub(r"[^\d]", "", str(val_c))
-                    if digits:
-                        gross_clean = float(digits)
-                if gross_clean > 0:
-                    f_map[int(gross_clean)] = cust_str
-    return f_map
+    rows = [[summary_ws.cell(r, c).value for c in range(1, summary_ws.max_column + 1)] for r in range(1, summary_ws.max_row + 1)]
+    return parse_frozen_report_rows(rows)
+
+COLUMN_ALIASES = {
+    "struk": ["no. struk", "no struk", "struk", "faktur number", "no faktur", "no. faktur", "faktur", "invoice", "no invoice", "no. invoice", "no. nota", "nota", "kode transaksi", "order id", "id transaksi", "receipt"],
+    "tanggal": ["tanggal", "date", "tgl", "tanggal transaksi", "created at", "order date"],
+    "jam": ["jam", "time", "pukul", "waktu"],
+    "outlet": ["nama outlet", "outlet", "cabang", "toko", "store", "branch", "lokasi"],
+    "pelanggan": ["nama pelanggan", "pelanggan", "customer name", "customer", "member", "pembeli", "klien", "nama customer"],
+    "produk": ["produk", "product", "nama produk", "item", "menu", "barang", "nama barang", "deskripsi", "item name"],
+    "qty": ["jumlah produk", "qty", "jumlah", "kuantitas", "quantity", "jml"],
+    "harga": ["harga per produk", "harga satuan", "harga jual", "harga", "price", "unit price"],
+    "subtotal": ["subtotal", "gross sales", "gross", "total harga", "total"],
+    "disc_p": ["diskon produk", "diskon", "disc", "discount", "potongan"],
+    "disc_t": ["diskon transaksi"],
+    "tax": ["pajak", "tax", "ppn", "pb1"],
+    "kode_byr": ["kode pembayaran", "kode bayar", "payment code"],
+    "metode": ["metode pembayaran", "metode", "payment method", "pembayaran", "jenis bayar"]
+}
+
+def detect_header_and_col_map(rows):
+    best_idx = None
+    best_score = 0
+    best_map = {}
+
+    scan_limit = min(15, len(rows))
+    for r_idx in range(scan_limit):
+        row = rows[r_idx]
+        col_map = {}
+        score = 0
+        for c_idx, cell in enumerate(row):
+            h = str(cell or "").strip().lower()
+            if not h:
+                continue
+            for key, aliases in COLUMN_ALIASES.items():
+                if key in col_map:
+                    continue
+                if h in aliases or any(h == al for al in aliases):
+                    col_map[key] = c_idx
+                    score += 2
+                    break
+            else:
+                for key, aliases in COLUMN_ALIASES.items():
+                    if key in col_map:
+                        continue
+                    if any(al in h for al in aliases):
+                        col_map[key] = c_idx
+                        score += 1
+                        break
+        if score > best_score:
+            best_score = score
+            best_idx = r_idx
+            best_map = col_map
+
+    # Fallback tabel umum: jika ada minimal 2 kolom non-kosong di baris pertama & belum ketemu header POS
+    if best_idx is None or best_score < 2:
+        for r_idx in range(scan_limit):
+            non_empty = [c_idx for c_idx, cell in enumerate(rows[r_idx]) if str(cell or "").strip() != ""]
+            if len(non_empty) >= 2:
+                return r_idx, {}
+        return None, {}
+
+    return best_idx, best_map
 
 def safe_float(val, default=0.0):
     if val is None:
@@ -1379,103 +1590,125 @@ def execute_process_file():
     dynamic_frozen_map = {}
 
     try:
+        auto_struk_counter = 1
         for file in uploaded_files:
             if not file.filename:
                 continue
             fname_lower = file.filename.lower()
-            # Lewati file gambar jika tidak sengaja ikut terpilih di input Excel
+            # Lewati file gambar jika tidak sengaja ikut terpilih di input tabel
             if fname_lower.endswith((".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")):
                 continue
-            if not fname_lower.endswith((".xlsx", ".xlsm")):
-                return jsonify({"error": f"Format file '{file.filename}' tidak didukung. Harap gunakan file Excel (.xlsx) export dari POS kasir, sedangkan untuk foto silakan masukkan di kotak Foto Kelapa Gading."}), 400
 
-            raw_path = os.path.join(UPLOAD_DIR, f"{batch_id}_{file.filename}")
-            file.save(raw_path)
-
-            try:
-                wb_raw = openpyxl.load_workbook(raw_path, data_only=True)
-            except Exception as load_err:
-                return jsonify({"error": f"Gagal membaca file Excel '{file.filename}'. Pastikan file adalah .xlsx asli yang tidak rusak ({str(load_err)})"}), 400
-
-            ws_raw = wb_raw.active
-
-            # Cari baris header yang mengandung "No. Struk" atau "Tanggal" (cek baris 1 s/d 5)
-            header_row_idx = None
-            for cand_r in range(1, min(6, ws_raw.max_row + 1)):
-                row_vals = [str(ws_raw.cell(cand_r, col).value or "").strip() for col in range(1, min(15, ws_raw.max_column + 1))]
-                if "No. Struk" in row_vals or "Faktur Number" in row_vals:
-                    header_row_idx = cand_r
-                    break
-
-            is_frozen_report = any("summary" in name.lower() for name in wb_raw.sheetnames)
-            if is_frozen_report or header_row_idx is None:
-                parsed_f = parse_frozen_report_file(wb_raw)
-                if parsed_f:
-                    dynamic_frozen_map.update(parsed_f)
+            raw_bytes = file.read()
+            if not raw_bytes:
                 continue
 
-            headers = {}
-            for col in range(1, ws_raw.max_column + 1):
-                val = ws_raw.cell(row=header_row_idx, column=col).value
-                if val:
-                    headers[str(val).strip()] = col
+            sheets_dict = read_any_table_sheets(raw_bytes, file.filename)
+            if not sheets_dict:
+                return jsonify({"error": f"File '{file.filename}' tidak terdeteksi sebagai tabel yang valid. Gunakan file tabel (.xlsx, .xls, .csv, .tsv, .html, atau .json)."}), 400
 
-            col_struk    = headers.get("No. Struk", 1)
-            col_tanggal  = headers.get("Tanggal", 2)
-            col_jam      = headers.get("Jam", 3)
-            col_outlet   = headers.get("Nama Outlet", 4)
-            col_pelanggan= headers.get("Nama Pelanggan", 6)
-            col_produk   = headers.get("Produk", 7)
-            col_qty      = headers.get("Jumlah Produk", 9)
-            col_harga    = headers.get("Harga Per Produk", 11)
-            col_disc_p   = headers.get("Diskon Produk", 14)
-            col_disc_t   = headers.get("Diskon Transaksi", 16)
-            col_tax      = headers.get("Pajak", 20)
-            col_kode_byr = headers.get("Kode Pembayaran", 23)
-            col_metode   = headers.get("Metode Pembayaran", 24)
+            sheet_names_list = list(sheets_dict.keys())
+            is_frozen_wb = any("summary" in name.lower() for name in sheet_names_list)
 
-            for r in range(header_row_idx + 1, ws_raw.max_row + 1):
-                struk = ws_raw.cell(row=r, column=col_struk).value
-                if not struk:
+            if is_frozen_wb:
+                for sname, srows in sheets_dict.items():
+                    if "summary" in sname.lower():
+                        parsed_f = parse_frozen_report_rows(srows)
+                        if parsed_f:
+                            dynamic_frozen_map.update(parsed_f)
+                        break
+                continue
+
+            # Ambil sheet pertama yang berisi data tabel valid
+            active_rows = []
+            for sname, srows in sheets_dict.items():
+                if len(srows) >= 2:
+                    active_rows = srows
+                    break
+            if not active_rows:
+                active_rows = sheets_dict[sheet_names_list[0]]
+
+            header_row_idx, col_map = detect_header_and_col_map(active_rows)
+            if header_row_idx is None:
+                return jsonify({"error": f"Tidak ditemukan baris tabel pada '{file.filename}'."}), 400
+
+            # Cek apakah ini sebenarnya file Report Penjualan Frozen (tidak ada kolom produk/struk, tapi ada baris NAV + nominal)
+            if "struk" not in col_map and "produk" not in col_map:
+                parsed_f = parse_frozen_report_rows(active_rows)
+                if parsed_f:
+                    dynamic_frozen_map.update(parsed_f)
                     continue
-                struk = str(struk).strip()
-                if not struk or struk.lower() in ("total", "no. struk"):
-                    continue
-                if struk not in orders:
-                    order_order.append(struk)
 
-                outlet_val = str(ws_raw.cell(row=r, column=col_outlet).value or "WDF DEPOK").strip()
-                tgl_raw = ws_raw.cell(row=r, column=col_tanggal).value
+            def cell_at(row_arr, key, default_idx=None):
+                idx = col_map.get(key)
+                if idx is None and not col_map and default_idx is not None:
+                    idx = default_idx
+                if idx is not None and 0 <= idx < len(row_arr):
+                    return row_arr[idx]
+                return None
+
+            for r_idx in range(header_row_idx + 1, len(active_rows)):
+                row_arr = active_rows[r_idx]
+                if not any(v is not None and str(v).strip() != "" for v in row_arr):
+                    continue
+
+                raw_struk = cell_at(row_arr, "struk", 0 if not col_map else None)
+                struk_str = str(raw_struk or "").strip()
+                if struk_str.lower() in ("total", "no. struk", "faktur number", "grand total"):
+                    continue
+
+                produk_val = str(cell_at(row_arr, "produk", 5 if not col_map else None) or "").strip()
+                if not produk_val and not struk_str:
+                    continue
+
+                if not struk_str:
+                    # Tabel umum tanpa kolom No. Struk -> buat nomor struk otomatis per baris
+                    struk_str = f"AUTO-{auto_struk_counter:04d}"
+                    auto_struk_counter += 1
+
+                if struk_str not in orders:
+                    order_order.append(struk_str)
+
+                outlet_val = str(cell_at(row_arr, "outlet") or "WDF DEPOK").strip()
+                tgl_raw = cell_at(row_arr, "tanggal")
                 if isinstance(tgl_raw, (datetime.date, datetime.datetime)):
                     tgl_str = tgl_raw.strftime("%d-%m-%Y")
                 else:
                     tgl_str = str(tgl_raw or "").strip()
 
-                jam_raw = ws_raw.cell(row=r, column=col_jam).value
+                jam_raw = cell_at(row_arr, "jam")
                 if isinstance(jam_raw, (datetime.time, datetime.datetime)):
                     jam_str = jam_raw.strftime("%H:%M:%S")
                 else:
                     jam_str = str(jam_raw or "").strip()
 
+                qty_val = safe_float(cell_at(row_arr, "qty"), 1.0)
+                if qty_val <= 0:
+                    qty_val = 1.0
+                harga_val = safe_float(cell_at(row_arr, "harga"), -1.0)
+                if harga_val < 0:
+                    subtotal_val = safe_float(cell_at(row_arr, "subtotal"), 0.0)
+                    harga_val = (subtotal_val / qty_val) if (subtotal_val > 0 and qty_val > 0) else 0.0
+
                 row_data = {
-                    "struk": struk,
+                    "struk": struk_str,
                     "tanggal": tgl_str,
                     "jam": jam_str,
                     "outlet": outlet_val,
-                    "pelanggan": str(ws_raw.cell(row=r, column=col_pelanggan).value or "").strip(),
-                    "produk": str(ws_raw.cell(row=r, column=col_produk).value or "").strip(),
-                    "qty": safe_float(ws_raw.cell(row=r, column=col_qty).value, 1.0),
-                    "harga_satuan": safe_float(ws_raw.cell(row=r, column=col_harga).value, 0.0),
-                    "disc_produk": safe_float(ws_raw.cell(row=r, column=col_disc_p).value, 0.0),
-                    "disc_transaksi": safe_float(ws_raw.cell(row=r, column=col_disc_t).value, 0.0),
-                    "raw_pajak": safe_float(ws_raw.cell(row=r, column=col_tax).value, 0.0),
-                    "kode_bayar": str(ws_raw.cell(row=r, column=col_kode_byr).value or "").strip(),
-                    "metode_bayar": str(ws_raw.cell(row=r, column=col_metode).value or "").strip()
+                    "pelanggan": str(cell_at(row_arr, "pelanggan") or "").strip(),
+                    "produk": produk_val or "Item Transaksi",
+                    "qty": qty_val,
+                    "harga_satuan": harga_val,
+                    "disc_produk": safe_float(cell_at(row_arr, "disc_p"), 0.0),
+                    "disc_transaksi": safe_float(cell_at(row_arr, "disc_t"), 0.0),
+                    "raw_pajak": safe_float(cell_at(row_arr, "tax"), 0.0),
+                    "kode_bayar": str(cell_at(row_arr, "kode_byr") or "").strip(),
+                    "metode_bayar": str(cell_at(row_arr, "metode") or "").strip()
                 }
-                orders[struk].append(row_data)
+                orders[struk_str].append(row_data)
 
         if not order_order:
-            return jsonify({"error": "Tidak ada data transaksi kasir (kolom No. Struk) yang ditemukan di file Excel yang dipilih."}), 400
+            return jsonify({"error": "Tidak ada baris data transaksi yang terdeteksi dalam tabel file yang diupload."}), 400
 
         # Pisahkan transaksi menjadi 2 kelompok:
         # 1. Kelompok WDF Depok & Reguler (di atas)
