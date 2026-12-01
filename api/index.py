@@ -11,7 +11,7 @@ import urllib.request
 import urllib.error
 from html.parser import HTMLParser
 from collections import defaultdict
-from flask import Flask, render_template_string, request, jsonify, send_file
+from flask import Flask, render_template_string, request, jsonify, send_file, make_response
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -2127,6 +2127,12 @@ def execute_download(filename):
         return send_file(file_path, as_attachment=True, download_name=filename)
     return jsonify({"error": "File tidak ditemukan"}), 404
 
+def render_home_page():
+    resp = make_response(render_template_string(HTML_TEMPLATE, logo_uri=FERNOVA_LOGO_DATA_URI))
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    return resp
+
 @app.route("/", methods=["GET", "POST"])
 @app.route("/api", methods=["GET", "POST"])
 @app.route("/api/index", methods=["GET", "POST"])
@@ -2155,7 +2161,7 @@ def universal_handler():
     if dl_name:
         return execute_download(dl_name)
 
-    return render_template_string(HTML_TEMPLATE, logo_uri=FERNOVA_LOGO_DATA_URI)
+    return render_home_page()
 
 @app.route("/api/download/<filename>")
 @app.route("/download/<filename>")
@@ -2183,7 +2189,7 @@ def handle_404(e):
                 return execute_rebuild_excel()
             return execute_sync()
     if request.method == "GET" and not request.path.startswith("/api/download"):
-        return render_template_string(HTML_TEMPLATE, logo_uri=FERNOVA_LOGO_DATA_URI)
+        return render_home_page()
     return jsonify({"error": "Not found"}), 404
 
 handler = app
